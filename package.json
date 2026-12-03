@@ -33,6 +33,7 @@
     "docs:build": "uvx zensical build --strict",
     "clean": "rm -rf dist",
     "test:bundle": "npm run bundle && node scripts/check-bundle.mjs",
+    "test:html": "npm run build && npm run bundle && node scripts/check-bundle.mjs --html",
     "prepack": "npm run build && npm run bundle"
   },
   "engines": {
@@ -68,6 +69,7 @@
     "myst-common": "^1.9.5",
     "myst-parser": "^1.7.1",
     "myst-transforms": "1.3.49",
+    "mystmd": "1.15.0",
     "papaparse": "^5.4.0",
     "punycode": "^2.3.1",
     "typescript": "^5.5.0",

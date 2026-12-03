@@ -67,7 +67,7 @@ import {
   type ResolvedProject,
 } from './project.js';
 import { analysisPageHrefs, rawAstraScope, scopeSegments } from './page-map.js';
-import { pageMathMacros, rawPageFrontmatter } from './myst-config.js';
+import { pageProseOptions, rawPageFrontmatter } from './myst-config.js';
 import { reportError, reportWarn } from './diagnostics.js';
 import { createProseParser } from './transform/prose.js';
 import type { ProseParser } from './transform/prose.js';
@@ -1680,9 +1680,7 @@ const resolvedAnalysisTransform = {
       );
       return;
     }
-    const prose = createProseParser(vfile, {
-      macros: pageMathMacros(project.root, vfile),
-    });
+    const prose = createProseParser(vfile, pageProseOptions(project.root, vfile));
     const analysisHrefs = pageHrefs(project);
     const reservedHtmlIds = existingHtmlIds(tree);
     replaceRequests(

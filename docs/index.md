@@ -98,7 +98,7 @@ One name — `astra` — drives every surface, the MyST way (just as `{math}` is
       toc:
         - file: index.md
     site:
-      template: book-theme
+      template: https://github.com/jupyter-book/myst-theme/releases/download/myst-to-react%402.1.1/book-theme.zip
     ```
 
     ```bash

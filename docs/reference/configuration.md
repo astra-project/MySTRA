@@ -1,7 +1,8 @@
 # Configuration
 
-MySTRA needs an ASTRA 0.1 analysis in a Git repository, Node.js 20+ and Git.
-The plugin bundles its TypeScript SDK and requires no Python installation.
+MySTRA needs an ASTRA 0.1 analysis in a Git repository. The plugin supports
+Node.js 20+ and bundles its TypeScript SDK. The documented `mystmd` 1.15.0 build
+requires Node.js 22+. See [getting started](../getting-started.md#prerequisites).
 
 ## `myst.yml`
 
@@ -15,10 +16,10 @@ project:
   toc:
     - file: index.md
 site:
-  template: book-theme
+  template: https://github.com/jupyter-book/myst-theme/releases/download/myst-to-react%402.1.1/book-theme.zip
 ```
 
-The URL pins a release tag, here `v0.1.0rc1`, the first release that reads ASTRA
+The plugin URL pins a release tag, here `v0.1.0rc1`, the first release that reads ASTRA
 0.1. MyST fetches and caches the file on the first build. Keep a pinned tag for
 a reproducible publication. `…/releases/latest/download/mystra.mjs` tracks the
 newest stable release instead; GitHub's `latest` skips release candidates, so it

@@ -9,18 +9,18 @@ If you'd rather see the authoring vocabulary first, jump to the [authoring guide
 MySTRA renders reports *on top of* an ASTRA analysis, so you need:
 
 1. **An ASTRA 0.1 project** — a folder in a Git repository with an `astra.yaml`, authored universe entries, tracked inputs and materialized results. Git must be available on PATH. New to ASTRA? Start with the [ASTRA getting-started guide](https://astra-spec.org/latest/getting-started/) first.
-2. **The MyST CLI** (`mystmd`), which needs Node ≥ 20:
+2. **Node.js 22+ and the MyST CLI.** The commands below install `mystmd` 1.15.0, the version tested with the stock book theme in this guide.
 
     === "npm"
 
         ```bash
-        npm install -g mystmd
+        npm install -g mystmd@1.15.0
         ```
 
     === "pip / uv"
 
         ```bash
-        uv tool install mystmd     # or: pip install mystmd
+        uv tool install mystmd==1.15.0     # or: pip install mystmd==1.15.0
         ```
 
     Verify with `myst --version`.
@@ -39,10 +39,12 @@ project:
   toc:
     - file: index.md
 site:
-  template: book-theme
+  template: https://github.com/jupyter-book/myst-theme/releases/download/myst-to-react%402.1.1/book-theme.zip
 ```
 
-The URL pins `v0.1.0rc1`, the first release that reads ASTRA 0.1. MyST fetches and caches the file on the first build.
+The plugin URL pins `v0.1.0rc1`, the first MySTRA release that reads ASTRA 0.1. The template URL pins book theme 2.1.1 so a clean build fetches the same renderer. The short name `book-theme` tracks upstream releases.
+
+Theme 2 requires `mystmd` 1.11.0 or newer. If your project must stay on CLI 1.10.1, set `site.template` to `https://github.com/jupyter-book/myst-theme/releases/download/myst-to-react%401.4.1/book-theme.zip`. [MyST theme upgrade notes](https://blog.jupyter.org/posts/2026/new-release-myst-theme-2-0-with-an-upgraded-web-stack-breadcrumbs-and-redirects/)
 
 !!! tip "Pinned or latest"
     MySTRA is pre-1.0 and the vocabulary may change between releases, so keep a pinned tag for anything you intend to keep building. To track the newest stable release instead, use:
