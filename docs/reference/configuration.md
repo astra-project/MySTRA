@@ -31,7 +31,9 @@ reads ASTRA 0.1 analyses only from v0.1.0 on. All other `myst.yml` settings are
 Run MyST from the folder containing the root `astra.yaml`. Authored universes
 are entries of `universes` in that file. MySTRA resolves every universe together,
 then selects the first root universe in authored order for page presentation.
-If the root has none, a scoped analysis can use its own first universe.
+Only the root has universes, and they set the decisions of every sub-analysis,
+so a page scoped to a sub-analysis uses them too. If the root has none, a page
+has no universe.
 
 Set a page default explicitly with frontmatter:
 
@@ -42,9 +44,8 @@ astra_universe: universes.alternate
 
 Override it on a block with `:universe: universes.alternate`, or on a role with
 `{astra:value universe=universes.alternate}`. The option is a complete SDK universe
-ref, including the declaring analysis key when applicable. Unknown refs produce
-an authoring diagnostic. Values and output blocks use the selected result; a
-once-built result is shared across universes.
+ref. Unknown refs produce an authoring diagnostic. Values and output blocks use
+the selected result; a once-built result is shared across universes.
 
 The SDK validates the complete analysis before rendering. Errors include the
 source file, JSON Pointer and validation code. The plugin emits visible fallback
@@ -55,9 +56,10 @@ text rather than a partial publication payload when resolution fails.
 The SDK owns result planning and repository-relative places. MySTRA streams the
 actual bytes of every result a page can display (figures, tables, metrics and
 reports) through `resultResources`, including historical commit trees and
-large-file stand-ins. It tries each place until content is available, streams
-chunks to a temporary file while hashing, then atomically materializes a
-content-hashed file under `_build/astra-resources/` for MyST's asset pipeline.
+large-file stand-ins. Each result has one place, beside the recipe that makes
+it. MySTRA streams chunks to a temporary file while hashing, then atomically
+materializes a content-hashed file under `_build/astra-resources/` for MyST's
+asset pipeline.
 Unchanged bytes keep their existing file, so MyST does not copy them again. It
 never scans result directories or derives result paths itself.
 

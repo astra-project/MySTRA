@@ -114,14 +114,14 @@ The report's `Place.file_path` describes a repository or commit tree and is not
 a browser URL. Never construct an asset URL from it.
 
 The plugin reads actual content with the SDK's lazy `resultResources` handles,
-trying the result's places until bytes are available. It streams chunks into a
-temporary file while hashing, then atomically publishes content-hashed files
+one per result with available bytes. It streams chunks into a temporary file
+while hashing, then atomically publishes content-hashed files
 under `_build/astra-resources/`. This handles historical commit trees and
 large-file stand-ins without reading the wrong worktree file.
 
 Results of `data` outputs never have a resource: no page displays a dataset, so
 its bytes are neither read nor published. The result remains in
-`analysis.results`, and its places' `file_path` values name where the file lives.
+`analysis.results`, and its place's `file_path` names where the file lives.
 Show that path as text if useful, not as a link.
 
 Resource availability and provenance are independent. A file without a record
@@ -136,8 +136,8 @@ Evidence identity is an insight ref plus array index. Use
 SDK's effective bindings for the evaluation universe. Each binding retains its
 concrete `output`, optional planned `result`, evaluation `universe` and
 `target_universe` where applicable. Explicitly pinned evidence remains selected
-regardless of the page universe. A once-built target can be selected by a switch
-in one universe and a different once-built target in another.
+regardless of the page universe. Evidence cites an output, never a switch; an
+output that reads a switch has a result in each universe.
 
 Use `binding.output` for record lookup and `binding.result` for resource lookup.
 An unplanned output can remain addressable without a result. The aggregate
