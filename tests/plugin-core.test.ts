@@ -1229,3 +1229,50 @@ describe('publication contract', () => {
     expect(carrier.data.astraPublication.activeAnalysisKey).toBe('');
   });
 });
+
+describe('an analysis declared at a commit', () => {
+  it('never gives a page scoped to it a default universe of its own', async () => {
+    const earlier = mkdtempSync(join(tmpdir(), 'mystra-commit-'));
+    const git = (...args: string[]): string =>
+      execFileSync(
+        'git',
+        ['-c', 'user.name=MySTRA tests', '-c', 'user.email=tests@astra.invalid', ...args],
+        { cwd: earlier, encoding: 'utf8' },
+      ).trim();
+    const outputs = `outputs:
+  result:
+    type: metric
+    format: json
+    recipe: {command: 'metric > {output}'}
+`;
+    try {
+      writeFileSync(
+        join(earlier, 'astra.yaml'),
+        `spec_version: "0.1.0"\n${outputs}universes:\n  baseline: {}\n`,
+      );
+      git('init', '-q');
+      git('add', '.');
+      git('commit', '-qm', 'earlier');
+      const commit = git('rev-parse', 'HEAD');
+      // The root at HEAD has no universes; its earlier self has one.
+      writeFileSync(
+        join(earlier, 'astra.yaml'),
+        `spec_version: "0.1.0"\nanalyses:\n  previous: {path: ., commit: ${commit}}\n${outputs}`,
+      );
+      process.chdir(earlier);
+      clearResolvedProjectCache();
+      const project = await loadResolvedProject(earlier);
+      expect(project.index.analysisByKey.get('previous')?.universes.map((item) => item.ref))
+        .toEqual(['previous.universes.baseline']);
+      const tree: Node = { type: 'root', children: [] };
+      await (plugin.transforms[0] as any).plugin()(tree, new VFile({ path: join(earlier, 'previous.md') }));
+      const publication = findAstraPublication(tree)!;
+      expect(publication.activeAnalysis.key).toBe('previous');
+      expect(publication.universe).toBeUndefined();
+    } finally {
+      process.chdir(root);
+      clearResolvedProjectCache();
+      rmSync(earlier, { recursive: true, force: true });
+    }
+  });
+});
