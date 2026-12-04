@@ -95,7 +95,7 @@ describe('publication resource streaming', () => {
     sdk.resultResources.mockImplementation(async function* () {
       yield {
         result,
-        placeIndex: 1,
+        placeIndex: 0,
         read,
         async *chunks() {
           for (let index = 0; index < chunkCount; index += 1) {
