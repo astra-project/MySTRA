@@ -279,7 +279,8 @@ function normalizeMathMacros(value: unknown): MystMathMacros {
 export function pageProseOptions(root: string, vfile?: any) {
   const project = effectiveMystConfig(root)?.project;
   const parser = record(record(project?.settings)?.parser);
-  const strikethrough = parser?.strikethrough;
+  // MyST accepts YAML booleans and the strings "true" and "false".
+  const setting = (name: string) => String(parser?.[name]).toLowerCase();
   const sourcePath = typeof vfile?.path === 'string'
     ? isAbsolute(vfile.path) ? vfile.path : join(root, vfile.path)
     : undefined;
@@ -288,7 +289,7 @@ export function pageProseOptions(root: string, vfile?: any) {
   const macros = { ...normalizeMathMacros(project?.math), ...page, ...host };
   return {
     macros: Object.keys(macros).length ? macros : undefined,
-    strikethrough: strikethrough === true ||
-      (typeof strikethrough === 'string' && strikethrough.toLowerCase() === 'true'),
+    strikethrough: setting('strikethrough') === 'true',
+    dollarmath: setting('dollarmath') !== 'false',
   };
 }

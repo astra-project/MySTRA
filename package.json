@@ -56,7 +56,7 @@
     "url": "git+https://github.com/astra-project/MySTRA.git"
   },
   "peerDependencies": {
-    "@astra-spec/sdk": "^0.2.0-rc1"
+    "@astra-spec/sdk": "^0.2.0-rc2"
   },
   "overrides": {
     "intersphinx": "1.0.2"

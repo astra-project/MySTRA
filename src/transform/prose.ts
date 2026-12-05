@@ -30,6 +30,7 @@ import type { MystMathMacros } from '../myst-config.js';
 export interface ProseTransformOptions {
   macros?: MystMathMacros;
   strikethrough?: boolean;
+  dollarmath?: boolean;
   firstDepth?: number;
 }
 
@@ -105,9 +106,13 @@ function parseAndTransform(
   file: VFile,
   options: ProseTransformOptions,
 ): any {
+  // The same extension choices MyST makes from `settings.parser`.
   const parse = (content: string) => mystParse(content, {
     vfile: file,
-    extensions: { strikethrough: options.strikethrough },
+    extensions: {
+      strikethrough: options.strikethrough,
+      math: options.dollarmath === false ? { dollarmath: false, amsmath: true } : true,
+    },
   });
   const parsed = parse(md);
   const unsupported = unsupportedProseNode(parsed);

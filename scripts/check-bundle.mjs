@@ -4,10 +4,8 @@ import { execFileSync } from 'node:child_process';
 import { copyFile, cp, mkdir, mkdtemp, readFile, rm, symlink } from 'node:fs/promises';
 import { existsSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { delimiter, dirname, join, resolve } from 'node:path';
+import { basename, delimiter, join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
-
-const source = resolve(dirname(fileURLToPath(import.meta.url)), '../dist/mystra.mjs');
 
 async function checkHtml(root) {
   const { findAstraPublication } = await import('../dist/publication.js');
@@ -42,12 +40,16 @@ const temporary = await mkdtemp(join(tmpdir(), 'mystra-bundle-'));
 const previous = { cwd: process.cwd(), path: process.env.PATH };
 try {
   const root = join(temporary, 'analysis');
-  await cp(new URL('../tests/fixtures/report/', import.meta.url), root, { recursive: true });
+  // A local `myst` run in the fixture leaves these behind; keep them out of the commit.
+  await cp(new URL('../tests/fixtures/report/', import.meta.url), root, {
+    recursive: true,
+    filter: (path) => !['_build', 'mystra.mjs'].includes(basename(path)),
+  });
   for (const args of [['init', '-q'], ['add', '.'], ['-c', 'user.name=MySTRA', '-c', 'user.email=bundle@astra.invalid', 'commit', '-qm', 'fixture']]) {
     execFileSync('git', args, { cwd: root, stdio: 'pipe' });
   }
   const standalone = join(root, 'mystra.mjs');
-  await copyFile(source, standalone);
+  await copyFile(new URL('../dist/mystra.mjs', import.meta.url), standalone);
   if (process.argv.includes('--html')) await checkHtml(root);
   if (process.platform !== 'win32') {
     const git = previous.path.split(delimiter).map((folder) => resolve(folder, 'git')).find(existsSync);

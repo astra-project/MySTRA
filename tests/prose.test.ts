@@ -107,6 +107,16 @@ describe('parseProseInline', () => {
     ]);
   });
 
+  it('keeps dollar signs literal when dollar math is disabled', () => {
+    const md = 'Costs $5 to $10 per run.';
+    expect(collectNodes(parseProseInline(md), 'inlineMath')).toHaveLength(1);
+    expect(parseProseInline(md, undefined, { dollarmath: false }))
+      .toEqual([{ type: 'text', value: md }]);
+    // LaTeX environments are a separate extension and stay on.
+    expect(parseProseBlocks('\\begin{equation}\nx\n\\end{equation}', undefined, { dollarmath: false }))
+      .toMatchObject([{ type: 'math', value: 'x' }]);
+  });
+
   it('unwraps a single paragraph to its inline children', () => {
     const out = parseProseInline('A **bold** claim.');
     expect(out.every((n: any) => n.type !== 'paragraph')).toBe(true);

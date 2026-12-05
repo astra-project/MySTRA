@@ -18,17 +18,17 @@ afterEach(() => {
   while (roots.length) rmSync(roots.pop()!, { recursive: true, force: true });
 });
 
-describe('MyST strikethrough setting', () => {
+describe('MyST parser settings', () => {
   it('inherits project parser settings and respects a local replacement', () => {
     const root = project();
     const config = join(root, 'myst.yml');
-    expect(pageProseOptions(root).strikethrough).toBe(false);
+    expect(pageProseOptions(root)).toMatchObject({ strikethrough: false, dollarmath: true });
     writeFileSync(join(root, 'base.yml'),
-      'project: {settings: {parser: {strikethrough: "True"}}}');
+      'project: {settings: {parser: {strikethrough: "True", dollarmath: false}}}');
     writeFileSync(config, 'extend: base.yml\nproject: {settings: {output_stderr: show}}');
-    expect(pageProseOptions(root).strikethrough).toBe(true);
+    expect(pageProseOptions(root)).toMatchObject({ strikethrough: true, dollarmath: false });
     writeFileSync(config, 'extend: base.yml\nproject: {settings: {parser: {dollarmath: true}}}');
-    expect(pageProseOptions(root).strikethrough).toBe(false);
+    expect(pageProseOptions(root)).toMatchObject({ strikethrough: false, dollarmath: true });
   });
 });
 
