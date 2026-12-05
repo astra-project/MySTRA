@@ -96,14 +96,14 @@ at a release of the plugin and list your pages:
 version: 1
 project:
   plugins:
-    - https://github.com/astra-project/MySTRA/releases/download/v0.1.0rc1/mystra.mjs
+    - https://github.com/astra-project/MySTRA/releases/download/v0.1.0rc2/mystra.mjs
   toc:
     - file: index.md
 site:
   template: https://github.com/jupyter-book/myst-theme/releases/download/myst-to-react%402.1.1/book-theme.zip
 ```
 
-This pins `v0.1.0rc1`, the first release that reads ASTRA 0.1; MyST fetches and
+This pins `v0.1.0rc2`, which reads ASTRA 0.1 as of astra-spec 0.1.0rc3; MyST fetches and
 caches the file on the first build. `…/releases/latest/download/mystra.mjs`
 tracks the newest stable release instead. GitHub's `latest` skips release
 candidates, so that URL reads ASTRA 0.1 analyses only from v0.1.0 on.

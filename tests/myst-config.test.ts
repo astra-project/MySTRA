@@ -29,6 +29,9 @@ describe('MyST parser settings', () => {
     expect(pageProseOptions(root)).toMatchObject({ strikethrough: true, dollarmath: false });
     writeFileSync(config, 'extend: base.yml\nproject: {settings: {parser: {dollarmath: true}}}');
     expect(pageProseOptions(root)).toMatchObject({ strikethrough: false, dollarmath: true });
+    // MyST's alias for the same setting.
+    writeFileSync(config, 'project: {settings: {parser: {dollar_math: false}}}');
+    expect(pageProseOptions(root).dollarmath).toBe(false);
   });
 });
 

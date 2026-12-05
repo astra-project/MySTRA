@@ -12,16 +12,16 @@ MyST loads the single plugin file referenced in its configuration:
 version: 1
 project:
   plugins:
-    - https://github.com/astra-project/MySTRA/releases/download/v0.1.0rc1/mystra.mjs
+    - https://github.com/astra-project/MySTRA/releases/download/v0.1.0rc2/mystra.mjs
   toc:
     - file: index.md
 site:
   template: https://github.com/jupyter-book/myst-theme/releases/download/myst-to-react%402.1.1/book-theme.zip
 ```
 
-The plugin URL pins a release tag, here `v0.1.0rc1`, the first release that reads ASTRA
-0.1. MyST fetches and caches the file on the first build. Keep a pinned tag for
-a reproducible publication. `…/releases/latest/download/mystra.mjs` tracks the
+The plugin URL pins a release tag, here `v0.1.0rc2`, which reads ASTRA 0.1 as of
+astra-spec 0.1.0rc3. MyST fetches and caches the file on the first build. Keep a
+pinned tag for a reproducible publication. `…/releases/latest/download/mystra.mjs` tracks the
 newest stable release instead; GitHub's `latest` skips release candidates, so it
 reads ASTRA 0.1 analyses only from v0.1.0 on. All other `myst.yml` settings are
 [standard MyST project configuration](https://mystmd.org/guide/frontmatter).
@@ -33,7 +33,10 @@ are entries of `universes` in that file. MySTRA resolves every universe together
 then selects the first root universe in authored order for page presentation.
 Only the root has universes, and they set the decisions of every sub-analysis,
 so a page scoped to a sub-analysis uses them too. If the root has none, a page
-has no universe.
+has no universe. An analysis declared at a commit keeps the universes of that
+commit. A page never defaults to one; name it explicitly, as in
+`astra_universe: previous.universes.baseline`, to show the decisions selected
+there.
 
 Set a page default explicitly with frontmatter:
 

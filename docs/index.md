@@ -94,7 +94,7 @@ One name — `astra` — drives every surface, the MyST way (just as `{math}` is
     version: 1
     project:
       plugins:
-        - https://github.com/astra-project/MySTRA/releases/download/v0.1.0rc1/mystra.mjs
+        - https://github.com/astra-project/MySTRA/releases/download/v0.1.0rc2/mystra.mjs
       toc:
         - file: index.md
     site:

@@ -1231,7 +1231,7 @@ describe('publication contract', () => {
 });
 
 describe('an analysis declared at a commit', () => {
-  it('never gives a page scoped to it a default universe of its own', async () => {
+  it('gives a page scoped to it a universe of its own only when named', async () => {
     const earlier = mkdtempSync(join(tmpdir(), 'mystra-commit-'));
     const git = (...args: string[]): string =>
       execFileSync(
@@ -1269,6 +1269,12 @@ describe('an analysis declared at a commit', () => {
       const publication = findAstraPublication(tree)!;
       expect(publication.activeAnalysis.key).toBe('previous');
       expect(publication.universe).toBeUndefined();
+      const named: Node = { type: 'root', children: [] };
+      await (plugin.transforms[0] as any).plugin()(named, new VFile({
+        path: join(earlier, 'previous.md'),
+        data: { frontmatter: { astra_universe: 'previous.universes.baseline' } },
+      }));
+      expect(findAstraPublication(named)!.universe).toBe('previous.universes.baseline');
     } finally {
       process.chdir(root);
       clearResolvedProjectCache();

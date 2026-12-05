@@ -280,7 +280,7 @@ export function pageProseOptions(root: string, vfile?: any) {
   const project = effectiveMystConfig(root)?.project;
   const parser = record(record(project?.settings)?.parser);
   // MyST accepts YAML booleans and the strings "true" and "false".
-  const setting = (name: string) => String(parser?.[name]).toLowerCase();
+  const setting = (value: unknown) => String(value).toLowerCase();
   const sourcePath = typeof vfile?.path === 'string'
     ? isAbsolute(vfile.path) ? vfile.path : join(root, vfile.path)
     : undefined;
@@ -289,7 +289,8 @@ export function pageProseOptions(root: string, vfile?: any) {
   const macros = { ...normalizeMathMacros(project?.math), ...page, ...host };
   return {
     macros: Object.keys(macros).length ? macros : undefined,
-    strikethrough: setting('strikethrough') === 'true',
-    dollarmath: setting('dollarmath') !== 'false',
+    strikethrough: setting(parser?.strikethrough) === 'true',
+    // MyST also reads this setting from its alias `dollar_math`.
+    dollarmath: setting(parser?.dollarmath ?? parser?.dollar_math) !== 'false',
   };
 }

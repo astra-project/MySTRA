@@ -35,14 +35,14 @@ In your ASTRA project directory, create a `myst.yml` that points at a release of
 version: 1
 project:
   plugins:
-    - https://github.com/astra-project/MySTRA/releases/download/v0.1.0rc1/mystra.mjs
+    - https://github.com/astra-project/MySTRA/releases/download/v0.1.0rc2/mystra.mjs
   toc:
     - file: index.md
 site:
   template: https://github.com/jupyter-book/myst-theme/releases/download/myst-to-react%402.1.1/book-theme.zip
 ```
 
-The plugin URL pins `v0.1.0rc1`, the first MySTRA release that reads ASTRA 0.1. The template URL pins book theme 2.1.1 so a clean build fetches the same renderer. The short name `book-theme` tracks upstream releases.
+The plugin URL pins `v0.1.0rc2`, the MySTRA release that reads ASTRA 0.1 as of astra-spec 0.1.0rc3. The template URL pins book theme 2.1.1 so a clean build fetches the same renderer. The short name `book-theme` tracks upstream releases.
 
 Theme 2 requires `mystmd` 1.11.0 or newer. If your project must stay on CLI 1.10.1, set `site.template` to `https://github.com/jupyter-book/myst-theme/releases/download/myst-to-react%401.4.1/book-theme.zip`, the last theme 1 release, as the [MyST theme upgrade notes](https://blog.jupyter.org/posts/2026/new-release-myst-theme-2-0-with-an-upgraded-web-stack-breadcrumbs-and-redirects/) describe.
 
