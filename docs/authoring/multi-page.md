@@ -68,4 +68,4 @@ Embed a sub-analysis by its bare path to get a neutral summary card, or embed th
 
 ## Results for sub-analyses
 
-Result content comes through the SDK's repository-aware `resultResources` API. Sub-analyses are folder declarations and can be pinned to commits. MySTRA never reconstructs result paths; see [configuration](../reference/configuration.md#result-content).
+Result content comes through the SDK's repository-aware `resultResources` API. A sub-analysis is a folder below the root, declared in `analyses`, and its results live beside its own `astra.yaml`. An analysis declared at a commit, such as the root's earlier self (`previous: {path: ., commit: <id>}`), is read from that commit. MySTRA never reconstructs result paths; see [configuration](../reference/configuration.md#result-content).

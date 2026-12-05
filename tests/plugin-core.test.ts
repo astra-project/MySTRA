@@ -65,7 +65,7 @@ prior_insights:
         quote: {exact: This quoted observation survives missing content.}
   contextual:
     claim: The selected branch supports this insight.
-    evidence: [{artifact: chosen}]
+    evidence: [{artifact: chosen_metric}]
   prior_result:
     label: Prior result
     claim: Earlier work established the effect.
@@ -84,9 +84,12 @@ outputs:
     format: json
     label: Second branch
     recipe: {command: 'metric > {output}'}
-  chosen:
-    switch: route
-    cases: {a: once_a, b: once_b}
+  chosen_metric:
+    type: metric
+    format: json
+    label: Chosen branch
+    inputs: [chosen]
+    recipe: {command: 'metric {inputs.chosen} > {output}'}
   scatter_plot:
     type: figure
     format: png
@@ -119,9 +122,6 @@ outputs:
     format: json
     decisions: [method]
     recipe: {command: 'metric {decisions.method} > {output}'}
-  hidden_switch:
-    switch: method
-    cases: {mcmc: hidden_source}
   hidden_metric:
     type: metric
     format: json
@@ -144,12 +144,19 @@ outputs:
     format: csv
     label: Source catalogue
     recipe: {command: 'catalog > {output}'}
+switches:
+  chosen:
+    decision: route
+    cases: {a: once_a, b: once_b}
+  hidden_switch:
+    decision: method
+    cases: {mcmc: hidden_source}
 findings:
   contextual:
     claim: Evidence follows the evaluation universe.
     evidence:
-      - artifact: chosen
-      - artifact: chosen#baseline
+      - artifact: chosen_metric
+      - artifact: chosen_metric#baseline
       - artifact: hidden_metric
   signal:
     label: Signal detected
@@ -172,6 +179,7 @@ universes:
       method: grid
       route: a
       foo_bar: only
+      hidden_method: only
       sub.local_method: beta
   alternate:
     derived_from: baseline
@@ -246,12 +254,16 @@ beforeAll(async () => {
     join(root, 'results', 'baseline', 'summary_metric.json'),
     JSON.stringify({ value: 1.5, uncertainty: 0.3, unit: 'Mpc' }),
   );
-  writeFileSync(join(root, 'results', 'baseline', 'sub.sub_table.csv'), CSV);
+  writeFileSync(join(root, 'results', 'baseline', 'chosen_metric.json'), '{\"value\":11}');
+  // A sub-analysis's results live beside its own recipes.
+  mkdirSync(join(root, 'sub', 'results', 'baseline'), { recursive: true });
+  writeFileSync(join(root, 'sub', 'results', 'baseline', 'sub_table.csv'), CSV);
   mkdirSync(join(root, 'results', 'alternate'), { recursive: true });
   writeFileSync(
     join(root, 'results', 'alternate', 'summary_metric.json'),
     '{\"value\":2.75}',
   );
+  writeFileSync(join(root, 'results', 'alternate', 'chosen_metric.json'), '{\"value\":22}');
   writeFileSync(join(root, 'sub.md'), '# Sub');
   writeFileSync(
     join(root, 'base.yml'),
@@ -723,7 +735,7 @@ describe('neutral block rendering from the resolved SDK model', () => {
     expect(math?.html).toContain('class="katex"');
   });
 
-  it('distinguishes unplanned outputs from declared unused decisions', async () => {
+  it('distinguishes unplanned outputs from decisions no output lists', async () => {
     expect(textContent(await renderDirective('outputs'))).not.toContain(
       'Hidden metric',
     );
@@ -731,11 +743,18 @@ describe('neutral block rendering from the resolved SDK model', () => {
       textContent(await renderDirective('outputs.hidden_metric')),
     ).toContain('inactive under universe');
     expect(find(await renderDirective('decisions.hidden_method'), (node) => node.type === 'tabItem')?.title).toContain('Only option');
-    const [unusedDecision] = await renderRole(
+    // Every universe selects every decision, even one that no output lists.
+    const [unlisted] = await renderRole(
       'astra:value',
       'decisions.hidden_method',
     );
-    expect(unusedDecision.value).toContain('has no selection');
+    expect(textContent(unlisted)).toBe('Only option');
+    const [unselected] = await renderRole(
+      'astra:value',
+      'decisions.hidden_method',
+      { universe: '' },
+    );
+    expect(unselected.value).toContain('has no selection');
     const [value] = await renderRole('astra:value', 'outputs.hidden_metric');
     expect(value).toMatchObject({ type: 'inlineCode' });
     expect(value.value).toContain('inactive under universe');
@@ -753,10 +772,16 @@ describe('neutral block rendering from the resolved SDK model', () => {
     expect(find(await renderDirective('findings.signal.0'), (node) => node.type === 'image')).toBeDefined();
   });
 
-  it('selects switch evidence by evaluation universe even when targets are built once', async () => {
+  it('selects evidence by evaluation universe for an output that reads a switch', async () => {
+    // Evidence cites an output, not a switch. An output that reads a switch
+    // has a result in each universe, built from the case selected there.
     const project = await loadResolvedProject(root);
-    expect(project.index.resultById.get('once_a')?.universe).toBeUndefined();
-    expect(project.index.resultById.get('once_b')?.universe).toBeUndefined();
+    expect(project.index.resultById.get('chosen_metric#baseline')?.inputs).toEqual([
+      { entry: 'chosen', result: 'once_a' },
+    ]);
+    expect(project.index.resultById.get('chosen_metric#alternate')?.inputs).toEqual([
+      { entry: 'chosen', result: 'once_b' },
+    ]);
     const baseline = textContent(await renderDirective('findings.contextual.0'));
     expect(baseline).toContain('11');
     expect(baseline).not.toContain('22');
@@ -805,6 +830,8 @@ describe('neutral block rendering from the resolved SDK model', () => {
     expect(
       find(sub, (node) => node.identifier === 'output-sub_table'),
     ).toBeDefined();
+    // Read from the sub-analysis's own results folder.
+    expect(find(sub, (node) => node.type === 'table')).toBeDefined();
     expect(
       find(
         await renderDirective('outputs'),
@@ -977,7 +1004,8 @@ describe('inline roles', () => {
   it('keeps output refs distinct from opaque result IDs', async () => {
     const project = await loadResolvedProject(root);
     expect(project.index.elementByRef.get('outputs.collision_test')?.collection).toBe('outputs');
-    expect(project.index.resultById.get('outputs:collision_test')?.output).toBe('outputs.outputs.collision_test');
+    // The declared analysis's result ID spells the root output's ref.
+    expect(project.index.resultById.get('outputs.collision_test')?.output).toBe('outputs.outputs.collision_test');
     const [value] = await renderRole('astra:value', 'outputs.collision_test');
     expect(textContent(value)).toBe('42');
     expect(value.data.astra.ref).toBe('outputs.collision_test');
@@ -1199,5 +1227,52 @@ describe('publication contract', () => {
       (node) => node.class === 'astra-publication-bundle',
     )!;
     expect(carrier.data.astraPublication.activeAnalysisKey).toBe('');
+  });
+});
+
+describe('an analysis declared at a commit', () => {
+  it('never gives a page scoped to it a default universe of its own', async () => {
+    const earlier = mkdtempSync(join(tmpdir(), 'mystra-commit-'));
+    const git = (...args: string[]): string =>
+      execFileSync(
+        'git',
+        ['-c', 'user.name=MySTRA tests', '-c', 'user.email=tests@astra.invalid', ...args],
+        { cwd: earlier, encoding: 'utf8' },
+      ).trim();
+    const outputs = `outputs:
+  result:
+    type: metric
+    format: json
+    recipe: {command: 'metric > {output}'}
+`;
+    try {
+      writeFileSync(
+        join(earlier, 'astra.yaml'),
+        `spec_version: "0.1.0"\n${outputs}universes:\n  baseline: {}\n`,
+      );
+      git('init', '-q');
+      git('add', '.');
+      git('commit', '-qm', 'earlier');
+      const commit = git('rev-parse', 'HEAD');
+      // The root at HEAD has no universes; its earlier self has one.
+      writeFileSync(
+        join(earlier, 'astra.yaml'),
+        `spec_version: "0.1.0"\nanalyses:\n  previous: {path: ., commit: ${commit}}\n${outputs}`,
+      );
+      process.chdir(earlier);
+      clearResolvedProjectCache();
+      const project = await loadResolvedProject(earlier);
+      expect(project.index.analysisByKey.get('previous')?.universes.map((item) => item.ref))
+        .toEqual(['previous.universes.baseline']);
+      const tree: Node = { type: 'root', children: [] };
+      await (plugin.transforms[0] as any).plugin()(tree, new VFile({ path: join(earlier, 'previous.md') }));
+      const publication = findAstraPublication(tree)!;
+      expect(publication.activeAnalysis.key).toBe('previous');
+      expect(publication.universe).toBeUndefined();
+    } finally {
+      process.chdir(root);
+      clearResolvedProjectCache();
+      rmSync(earlier, { recursive: true, force: true });
+    }
   });
 });
