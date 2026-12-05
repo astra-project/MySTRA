@@ -67,7 +67,7 @@ import {
   type ResolvedProject,
 } from './project.js';
 import { analysisPageHrefs, rawAstraScope, scopeSegments } from './page-map.js';
-import { pageMathMacros, rawPageFrontmatter } from './myst-config.js';
+import { pageProseOptions, rawPageFrontmatter } from './myst-config.js';
 import { reportError, reportWarn } from './diagnostics.js';
 import { createProseParser } from './transform/prose.js';
 import type { ProseParser } from './transform/prose.js';
@@ -207,13 +207,15 @@ function resolveScope(
     requestedUniverse ??
     vfile?.data?.frontmatter?.astra_universe ??
     rawPageFrontmatter(vfile?.path)?.astra_universe;
+  // Only the root has universes, and they set the decisions of all its
+  // sub-analyses. An analysis declared at a commit has universes of its own,
+  // but they are read only through pins, so a page never defaults to one.
   const universe =
     configured === ''
       ? undefined
       : typeof configured === 'string'
         ? configured
-        : (project.index.analysisByKey.get('')?.universes[0]?.ref ??
-          analysis.universes[0]?.ref);
+        : project.index.analysisByKey.get('')?.universes[0]?.ref;
   if (
     universe !== undefined &&
     project.index.elementByRef.get(universe)?.collection !== 'universes'
@@ -1680,9 +1682,7 @@ const resolvedAnalysisTransform = {
       );
       return;
     }
-    const prose = createProseParser(vfile, {
-      macros: pageMathMacros(project.root, vfile),
-    });
+    const prose = createProseParser(vfile, pageProseOptions(project.root, vfile));
     const analysisHrefs = pageHrefs(project);
     const reservedHtmlIds = existingHtmlIds(tree);
     replaceRequests(

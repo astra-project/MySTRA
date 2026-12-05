@@ -184,7 +184,7 @@ describe('loadResolvedProject', () => {
     expect(await readdir(join(root, '_build', 'astra-resources'))).toEqual([]);
   });
 
-  it('uses a later available result place when the first alias has no bytes', async () => {
+  it('reads one result beside its recipe for two declarations of one folder', async () => {
     await mkdir(join(root, 'stage'));
     await writeFile(join(root, 'stage', 'astra.yaml'), `spec_version: "0.1.0"
 label: Shared stage
@@ -219,47 +219,55 @@ universes:
     const validation = await validate(root);
     expect(validation.valid, JSON.stringify(validation.diagnostics)).toBe(true);
     const initial = await loadResolvedProject(root);
-    const output = initial.analysis.analyses.find((item) => item.label === 'Shared stage')!.outputs[0]!;
-    const result = initial.analysis.results.find((item) => item.output === output.ref)!;
-    expect(result.places).toHaveLength(2);
-    const available = join(root, result.places[1]!.file_path);
+    // One folder is one sub-analysis however it is declared, and every route
+    // to its output leads to one result with one place beside its recipe.
+    const stages = initial.analysis.analyses.filter((item) => item.label === 'Shared stage');
+    expect(stages).toHaveLength(1);
+    const declares = initial.index.analysisByKey.get('')!.declares;
+    expect(declares['stage']).toBe(declares['alias']);
+    const results = initial.analysis.results.filter((item) => item.output === stages[0]!.outputs[0]!.ref);
+    expect(results).toHaveLength(1);
+    const result = results[0]!;
+    expect(result.places.map((place) => place.file_path)).toEqual([
+      'stage/results/baseline/fit.json',
+    ]);
+    expect(initial.resources.has(result.id)).toBe(false);
+    const available = join(root, result.places[0]!.file_path);
     await mkdir(dirname(available), {recursive: true});
     await writeFile(available, '{"value":7}');
     const project = await loadResolvedProject(root);
     expect(await readFile(project.resources.get(result.id)!.path, 'utf8')).toBe('{"value":7}');
   });
 
-  it('reads a pinned sub-analysis from its commit instead of the dirty worktree', async () => {
-    await mkdir(join(root, 'stage', 'results'), { recursive: true });
-    await writeFile(
-      join(root, 'stage', 'astra.yaml'),
-      analysis('Historical stage'),
-    );
-    await writeFile(
-      join(root, 'stage', 'results', 'result.txt'),
-      'historical bytes',
-    );
+  it('reads the root at an earlier commit from that commit instead of the dirty worktree', async () => {
+    await mkdir(join(root, 'results'), { recursive: true });
+    await writeFile(join(root, 'astra.yaml'), analysis('Historical'));
+    await writeFile(join(root, 'results', 'result.txt'), 'historical bytes');
     git('add', '.');
-    git('commit', '-qm', 'stage');
+    git('commit', '-qm', 'earlier');
     const commit = git('rev-parse', 'HEAD');
     await writeFile(
       join(root, 'astra.yaml'),
-      `spec_version: "0.1.0"\nanalyses:\n  stage: {path: stage, commit: ${commit}}\nfindings:\n  historical:\n    claim: Historical output.\n    evidence: [{artifact: stage.result}]\n`,
+      `${analysis('Current')}analyses:\n  previous: {path: ., commit: ${commit}}\nfindings:\n  historical:\n    claim: Historical output.\n    evidence: [{artifact: previous.result}]\n`,
     );
-    await writeFile(
-      join(root, 'stage', 'results', 'result.txt'),
-      'wrong current bytes',
-    );
+    await writeFile(join(root, 'results', 'result.txt'), 'current bytes');
     const project = await loadResolvedProject(root);
-    const output = project.analysis.analyses.find(
-      (item) => item.label === 'Historical stage',
-    )!.outputs[0]!;
-    const result = project.analysis.results.find(
-      (item) => item.output === output.ref,
+    const previous = project.index.analysisByKey.get('previous')!;
+    expect(previous).toMatchObject({ label: 'Historical', commit: { id: commit } });
+    const historical = project.analysis.results.find(
+      (item) => item.output === previous.outputs[0]!.ref,
     )!;
-    expect(result.commit?.id).toBe(commit);
-    expect(await readFile(project.resources.get(result.id)!.path, 'utf8')).toBe(
+    const current = project.analysis.results.find(
+      (item) => item.output === 'outputs.result',
+    )!;
+    // Both results name the same file: the earlier one in the commit's tree.
+    expect(historical.places[0]?.file_path).toBe(current.places[0]?.file_path);
+    expect(historical.commit?.id).toBe(commit);
+    expect(await readFile(project.resources.get(historical.id)!.path, 'utf8')).toBe(
       'historical bytes',
+    );
+    expect(await readFile(project.resources.get(current.id)!.path, 'utf8')).toBe(
+      'current bytes',
     );
   });
 });

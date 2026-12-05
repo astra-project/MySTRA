@@ -46,10 +46,10 @@ function fillProjectConfig(
   filler: Record<string, unknown>,
 ): Record<string, unknown> {
   const merged = { ...filler, ...base };
-  const fillerMath = record(filler.math);
-  const baseMath = record(base.math);
-  if (fillerMath || baseMath) {
-    merged.math = { ...(fillerMath ?? {}), ...(baseMath ?? {}) };
+  for (const key of ['math', 'settings']) {
+    const inherited = record(filler[key]);
+    const local = record(base[key]);
+    if (inherited || local) merged[key] = { ...inherited, ...local };
   }
   return merged;
 }
@@ -186,8 +186,8 @@ function configuredRootFiles(root: string): string[] {
  * MyST does not currently attach its resolved config to document-stage
  * VFiles, so follow its `extend` chain and its base/filler precedence here:
  * later extensions override earlier ones, and the declaring file overrides
- * all of them. Math macros and site options are merged maps, as in MyST's
- * `fillProjectFrontmatter` and `fillSiteFrontmatter` helpers.
+ * all of them. MyST merges math macros, project settings and site options
+ * as shallow maps.
  */
 export function effectiveMystConfig(root: string): EffectiveMystConfig | undefined {
   for (const filename of configuredRootFiles(root)) {
@@ -272,24 +272,25 @@ function normalizeMathMacros(value: unknown): MystMathMacros {
   return macros;
 }
 
-function projectMathMacros(root: string): MystMathMacros {
-  return normalizeMathMacros(effectiveMystConfig(root)?.project?.math);
-}
-
 /**
- * Resolve the math macros effective for late ASTRA prose.
- *
- * Page definitions override project definitions, matching MyST's
- * `fillPageFrontmatter`. A host-provided, already-resolved frontmatter value
- * wins over both fallback sources.
+ * MyST selects parser extensions at project scope. Math macros also take
+ * page overrides, with the host's resolved frontmatter taking precedence.
  */
-export function pageMathMacros(root: string, vfile?: any): MystMathMacros | undefined {
+export function pageProseOptions(root: string, vfile?: any) {
+  const project = effectiveMystConfig(root)?.project;
+  const parser = record(record(project?.settings)?.parser);
+  // MyST accepts YAML booleans and the strings "true" and "false".
+  const setting = (value: unknown) => String(value).toLowerCase();
   const sourcePath = typeof vfile?.path === 'string'
     ? isAbsolute(vfile.path) ? vfile.path : join(root, vfile.path)
     : undefined;
-  const project = projectMathMacros(root);
   const page = normalizeMathMacros(rawPageFrontmatter(sourcePath)?.math);
   const host = normalizeMathMacros(vfile?.data?.frontmatter?.math);
-  const macros = { ...project, ...page, ...host };
-  return Object.keys(macros).length > 0 ? macros : undefined;
+  const macros = { ...normalizeMathMacros(project?.math), ...page, ...host };
+  return {
+    macros: Object.keys(macros).length ? macros : undefined,
+    strikethrough: setting(parser?.strikethrough) === 'true',
+    // MyST also reads this setting from its alias `dollar_math`.
+    dollarmath: setting(parser?.dollarmath ?? parser?.dollar_math) !== 'false',
+  };
 }

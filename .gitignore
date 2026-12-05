@@ -5,6 +5,8 @@ astra_example/
 node_modules/
 dist/
 _build/
+# a bundle copied in to run `myst` on the report fixture
+tests/fixtures/report/mystra.mjs
 .mystra-cache/
 .playwright-mcp/
 *.png

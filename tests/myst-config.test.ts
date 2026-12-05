@@ -4,7 +4,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
-import { pageMathMacros } from '../src/myst-config.js';
+import { pageProseOptions } from '../src/myst-config.js';
 
 const roots: string[] = [];
 
@@ -16,6 +16,23 @@ function project(): string {
 
 afterEach(() => {
   while (roots.length) rmSync(roots.pop()!, { recursive: true, force: true });
+});
+
+describe('MyST parser settings', () => {
+  it('inherits project parser settings and respects a local replacement', () => {
+    const root = project();
+    const config = join(root, 'myst.yml');
+    expect(pageProseOptions(root)).toMatchObject({ strikethrough: false, dollarmath: true });
+    writeFileSync(join(root, 'base.yml'),
+      'project: {settings: {parser: {strikethrough: "True", dollarmath: false}}}');
+    writeFileSync(config, 'extend: base.yml\nproject: {settings: {output_stderr: show}}');
+    expect(pageProseOptions(root)).toMatchObject({ strikethrough: true, dollarmath: false });
+    writeFileSync(config, 'extend: base.yml\nproject: {settings: {parser: {dollarmath: true}}}');
+    expect(pageProseOptions(root)).toMatchObject({ strikethrough: false, dollarmath: true });
+    // MyST's alias for the same setting.
+    writeFileSync(config, 'project: {settings: {parser: {dollar_math: false}}}');
+    expect(pageProseOptions(root).dollarmath).toBe(false);
+  });
 });
 
 describe('effective MyST math configuration', () => {
@@ -62,10 +79,10 @@ math:
 `,
     );
 
-    expect(pageMathMacros(root, {
+    expect(pageProseOptions(root, {
       path: page,
       data: { frontmatter: { math: { '\\host': '5', '\\shared': 'host' } } },
-    })).toEqual({
+    }).macros).toEqual({
       '\\base': { macro: '1' },
       '\\middle': { macro: '2' },
       '\\project': { macro: '3' },
@@ -101,7 +118,7 @@ project:
 `,
     );
 
-    expect(pageMathMacros(root)).toEqual({
+    expect(pageProseOptions(root).macros).toEqual({
       '\\remote': { macro: '6' },
       '\\local': { macro: '7' },
       '\\shared': { macro: 'local' },
@@ -126,7 +143,7 @@ project:
       'custom.yml',
     ];
     try {
-      expect(pageMathMacros(root)).toEqual({ '\\custom': { macro: '8' } });
+      expect(pageProseOptions(root).macros).toEqual({ '\\custom': { macro: '8' } });
     } finally {
       process.argv = original;
     }

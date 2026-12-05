@@ -96,27 +96,28 @@ at a release of the plugin and list your pages:
 version: 1
 project:
   plugins:
-    - https://github.com/astra-project/MySTRA/releases/download/v0.1.0rc1/mystra.mjs
+    - https://github.com/astra-project/MySTRA/releases/download/v0.1.0rc2/mystra.mjs
   toc:
     - file: index.md
 site:
-  template: book-theme
+  template: https://github.com/jupyter-book/myst-theme/releases/download/myst-to-react%402.1.1/book-theme.zip
 ```
 
-This pins `v0.1.0rc1`, the first release that reads ASTRA 0.1; MyST fetches and
+This pins `v0.1.0rc2`, which reads ASTRA 0.1 as of astra-spec 0.1.0rc3; MyST fetches and
 caches the file on the first build. `…/releases/latest/download/mystra.mjs`
 tracks the newest stable release instead. GitHub's `latest` skips release
 candidates, so that URL reads ASTRA 0.1 analyses only from v0.1.0 on.
 
-Then run the stock MyST CLI from the project directory:
+The example pins the stock book theme to 2.1.1. Theme 2 requires MyST CLI
+1.11.0 or newer. With Node.js 22+ and Git installed, run these commands from
+your ASTRA project root.
 
 ```bash
+npm install -g mystmd@1.15.0
 myst start        # → http://localhost:3000
 ```
 
-That's it — no custom server and no build step of your own. MySTRA reads
-`astra.yaml` from the working directory — run `myst` from the ASTRA project
-root. Node.js 20+ and Git are required; Python is not. The SDK resolves all universes together, and page presentation defaults to the first authored root universe. Set `astra_universe: universes.baseline` in page frontmatter or the `universe` role/directive option to choose explicitly.
+MySTRA reads `astra.yaml` from the working directory. The SDK resolves all universes together, and page presentation defaults to the first authored root universe. Set `astra_universe: universes.baseline` in page frontmatter or the `universe` role/directive option to choose explicitly.
 
 For a five-minute walk-through, see
 [getting started](https://astra-project.github.io/MySTRA/getting-started/).
@@ -275,6 +276,7 @@ npm install
 npm run build    # type-check + compile
 npm run bundle   # bundle the single-file plugin → dist/mystra.mjs
 npm test         # SDK boundary + plugin-emission + parser tests
+npm run test:html  # build and check a stock MyST site (Node.js 22+)
 ```
 
 ## License

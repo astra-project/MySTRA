@@ -29,6 +29,8 @@ import type { MystMathMacros } from '../myst-config.js';
 
 export interface ProseTransformOptions {
   macros?: MystMathMacros;
+  strikethrough?: boolean;
+  dollarmath?: boolean;
   firstDepth?: number;
 }
 
@@ -76,13 +78,6 @@ function unsupportedMessage(kind: UnsupportedProse): string {
   );
 }
 
-function parseHtml(content: string, file: VFile): any {
-  const tree = mystParse(content, { vfile: file });
-  reconstructHtmlTransform(tree);
-  htmlTransform(tree);
-  return tree;
-}
-
 function unsupportedFallback(
   md: string,
   file: VFile,
@@ -111,7 +106,15 @@ function parseAndTransform(
   file: VFile,
   options: ProseTransformOptions,
 ): any {
-  const parsed = mystParse(md, { vfile: file });
+  // The same extension choices MyST makes from `settings.parser`.
+  const parse = (content: string) => mystParse(content, {
+    vfile: file,
+    extensions: {
+      strikethrough: options.strikethrough,
+      math: options.dollarmath === false ? { dollarmath: false, amsmath: true } : true,
+    },
+  });
+  const parsed = parse(md);
   const unsupported = unsupportedProseNode(parsed);
   if (unsupported) return unsupportedFallback(md, file, unsupported);
   reconstructHtmlTransform(parsed);
@@ -125,7 +128,12 @@ function parseAndTransform(
     children: [sentinel],
   };
   basicTransformations(fragment, file, {
-    parser: (content: string) => parseHtml(content, file),
+    parser: (content: string) => {
+      const tree = parse(content);
+      reconstructHtmlTransform(tree);
+      htmlTransform(tree);
+      return tree;
+    },
     ...(options.firstDepth == null ? {} : { firstDepth: options.firstDepth }),
   });
   // Basic transforms parse block metadata and can therefore introduce a role
