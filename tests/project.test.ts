@@ -270,6 +270,48 @@ universes:
       'current bytes',
     );
   });
+
+  it('fetches the history a one-commit clone lacks for an earlier commit', async () => {
+    await mkdir(join(root, 'results'), { recursive: true });
+    await writeFile(join(root, 'astra.yaml'), analysis('Historical'));
+    await writeFile(join(root, 'results', 'result.txt'), 'historical bytes');
+    git('add', '.');
+    git('commit', '-qm', 'earlier');
+    const commit = git('rev-parse', 'HEAD');
+    await writeFile(
+      join(root, 'astra.yaml'),
+      `${analysis('Current')}analyses:\n  previous: {path: ., commit: ${commit}}\nfindings:\n  historical:\n    claim: Historical output.\n    evidence: [{artifact: previous.result}]\n`,
+    );
+    git('commit', '-qam', 'current');
+    git('config', 'uploadpack.allowFilter', 'true');
+    const clones = await mkdtemp(join(tmpdir(), 'mystra-clone-'));
+    const clone = join(clones, 'clone');
+    try {
+      execFileSync('git', ['clone', '-q', '--depth', '1', `file://${root}`, clone]);
+      const shallow = () =>
+        execFileSync('git', ['-C', clone, 'rev-parse', '--is-shallow-repository'], {
+          encoding: 'utf8',
+        }).trim();
+
+      await expect(loadResolvedProject(clone, { offline: true })).rejects.toSatisfy(
+        (error: unknown) => formatProjectError(error).some((line) => line.includes('COMMIT_NOT_FOUND')),
+      );
+      expect(shallow()).toBe('true');
+
+      const project = await loadResolvedProject(clone);
+      expect(shallow()).toBe('false');
+      const previous = project.index.analysisByKey.get('previous')!;
+      expect(previous).toMatchObject({ label: 'Historical', commit: { id: commit } });
+      const historical = project.analysis.results.find(
+        (item) => item.output === previous.outputs[0]!.ref,
+      )!;
+      expect(await readFile(project.resources.get(historical.id)!.path, 'utf8')).toBe(
+        'historical bytes',
+      );
+    } finally {
+      await rm(clones, { recursive: true, force: true });
+    }
+  });
 });
 
 describe('formatProjectError', () => {

@@ -54,6 +54,12 @@ The SDK validates the complete analysis before rendering. Errors include the
 source file, JSON Pointer and validation code. The plugin emits visible fallback
 text rather than a partial publication payload when resolution fails.
 
+An analysis can declare earlier commits of its own repository, which a clone made
+one commit deep (`git clone --depth 1`, as CI checkouts and hosted builds make)
+lacks. When the SDK reports `COMMIT_NOT_FOUND` in such a clone, MySTRA fetches
+its history from its remote, without file contents, and resolves again. git
+fetches the files of an earlier commit as they are read.
+
 ## Result content
 
 The SDK owns result planning and repository-relative places. MySTRA streams the

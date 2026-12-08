@@ -1,9 +1,11 @@
 /** Native SDK boundary for MyST: reports, lookup maps and immutable assets. */
+import { execFile } from 'node:child_process';
 import { createHash, randomUUID } from 'node:crypto';
 import { createWriteStream } from 'node:fs';
 import { access, mkdir, rename, rm } from 'node:fs/promises';
 import { join, resolve as resolvePath } from 'node:path';
 import { pipeline } from 'node:stream/promises';
+import { promisify } from 'node:util';
 import {
   InvalidAnalysisError,
   indexResolvedAnalysis,
@@ -59,6 +61,41 @@ async function publishOnce(temporary: string, path: string): Promise<void> {
   }
 }
 
+/**
+ * Resolve, and once more after fetching the history of a one-commit clone
+ * (`git clone --depth 1`, as hosted builds and CI checkouts make) that lacks
+ * an earlier commit the analysis declares. The history comes without file
+ * contents: git fetches those as they are read.
+ */
+async function resolveWithHistory(
+  root: string,
+  options: NodeSourceOptions,
+): Promise<ResolvedAnalysis> {
+  try {
+    return await resolve(root, options);
+  } catch (error) {
+    const missing =
+      error instanceof InvalidAnalysisError &&
+      error.report.diagnostics.some((issue) => issue.code === 'COMMIT_NOT_FOUND');
+    if (!missing || options.offline || !(await fetchHistory(root))) throw error;
+    return resolve(root, options);
+  }
+}
+
+/** Whether a one-commit clone's history was fetched from its remote. */
+async function fetchHistory(root: string): Promise<boolean> {
+  const git = (...args: string[]) =>
+    promisify(execFile)('git', ['-C', root, ...args]);
+  try {
+    const shallow = await git('rev-parse', '--is-shallow-repository');
+    if (shallow.stdout.trim() !== 'true') return false;
+    await git('fetch', '--quiet', '--filter=blob:none', '--unshallow');
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 // Share concurrent page work only. A later document pass resolves again: Git
 // HEAD, dirty input bytes, nested repositories and remote caches all affect the
 // reports, so filesystem metadata alone is not a sufficient freshness key.
@@ -68,7 +105,7 @@ async function resolveFresh(
   root: string,
   options: NodeSourceOptions,
 ): Promise<ResolvedProject> {
-  const analysis = await resolve(root, options);
+  const analysis = await resolveWithHistory(root, options);
   const report = await status(root, options);
   const index = indexResolvedAnalysis(analysis);
   const resources = new Map<string, PublicationResource>();
