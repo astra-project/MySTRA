@@ -24,7 +24,7 @@ column/filter, or parsed metric unit when available.
 |---|---|
 | `col=<column>` | The column to read (required for table outputs). |
 | `where="<key>=<val> …"` | Row filters — space- or comma-separated `key=value` pairs; every pair must match, case-insensitively. |
-| `err=<column>` | Table outputs: the uncertainty column to append as `± <value>`. A column that doesn't exist is a build error. Metric outputs need no option: their own uncertainty is appended automatically. |
+| `err=<column>` | Table outputs: the uncertainty column to append as `± <value>`. A column that doesn't exist is reported as an error and renders an inline error token. Metric outputs need no option: their own uncertainty is appended automatically. |
 | `sig=<N>` | Significant figures for the value (default 4; uncertainties render with 2). |
 | `universe=<ref>` | Universe to read, as a complete ref such as `universes.alternate`. Defaults to the page's universe; see [configuration](../reference/configuration.md#project-root-and-universe). |
 

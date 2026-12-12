@@ -220,7 +220,7 @@ Pull a number straight from the resolved analysis at build time:
 The body is the path; the selection is expressed as role options: `col=` picks
 the column, `where="key=val …"` filters rows (all pairs must match,
 case-insensitively), `err=<col>` appends that column as the `± uncertainty`
-(a missing column is a build error), `sig=N` sets
+(a missing column is reported as an error), `sig=N` sets
 significant figures, and `universe=` reads another universe's result. A
 metric output interpolates its scalar, and its own uncertainty when it has
 one, directly with no options; a
