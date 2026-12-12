@@ -54,6 +54,12 @@ The SDK validates the complete analysis before rendering. Errors include the
 source file, JSON Pointer and validation code. The plugin emits visible fallback
 text rather than a partial publication payload when resolution fails.
 
+An analysis can declare earlier commits of its own repository, which a clone made
+one commit deep (`git clone --depth 1`, as CI checkouts and hosted builds make)
+lacks. The SDK reads such a commit from the clone's remote into its cache
+(`ASTRA_CACHE_DIR`), and leaves the clone unchanged. A private repository needs
+credentials the cache's fetch can use; otherwise clone it in full.
+
 ## Result content
 
 The SDK owns result planning and repository-relative places. MySTRA streams the
