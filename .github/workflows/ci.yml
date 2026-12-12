@@ -17,4 +17,16 @@ jobs:
       - run: npm ci
       - run: npm run build
       - run: npm test
-      - run: npm run bundle  # ensure the single-file plugin still bundles
+      - run: npm run test:bundle  # exercise the standalone plugin and native SDK
+
+  # Downloads the pinned book theme on every run, as a reader's first build does.
+  stock-html:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run test:html

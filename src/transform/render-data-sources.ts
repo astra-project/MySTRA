@@ -9,42 +9,30 @@
  */
 
 import type { Input, Output } from '@astra-spec/sdk';
-import {
-  table,
-  tableRow,
-  tableCell,
-  text,
-  strong,
-} from './ast-helpers.js';
+import { localId } from '../path.js';
+import { table, tableRow, tableCell, text, strong } from './ast-helpers.js';
 import type { ProseParser } from './prose.js';
 
 /**
  * The shared registry-table shape: label / type / description per row.
  *
- * Compact handle: prefer label, fall back to id (added in v0.0.6).
+ * Compact handle: prefer label, fall back to id.
  * Description parses as inline Markdown so emphasis/links/code render
- * inside the table cell. `type` is schema-optional only for aliased
- * elements (those with `from:`); fall back to an empty cell when absent.
+ * inside the table cell. The resolved SDK contract guarantees `type`.
  *
- * Each row carries a stable `identifier: <kind>-<id>` so the narrative
- * grammar `[text](#<collection>.<id>)` resolves to it. mdast's `tableRow`
- * doesn't formally have an identifier slot, but the node tolerates extra
- * fields and the xref index keys off `identifier` regardless of node type.
- *
- * This is the xref contract: anything `collectIdentifiers` publishes must
- * have a rendered carrier. Image/JSON/CSV evidence still appears wherever
- * it's structurally referenced (typically under a finding); the row here
- * is the stable anchor target.
+ * Each row carries a stable `identifier: <kind>-<id>`. mdast's `tableRow`
+ * tolerates the extra field, giving stock rendering a local anchor and rich
+ * themes a predictable fallback carrier.
  */
 function renderRegistryTable(
   kind: 'Input' | 'Output',
-  items: Array<Input | Output>,
+  items: readonly (Input | Output)[],
   prose: ProseParser,
 ): any {
   const headerRow = tableRow(
     [
       tableCell([text(kind)], true),
-      tableCell([text('Type')], true),
+      tableCell([text(kind === 'Input' ? 'Path' : 'Type')], true),
       tableCell([text('Description')], true),
     ],
     true,
@@ -53,11 +41,11 @@ function renderRegistryTable(
   const dataRows = items.map((item) => {
     const descCell = prose.inline(item.description);
     const row: any = tableRow([
-      tableCell([strong([text(item.label ?? item.id)])]),
-      tableCell([text(item.type ?? '')]),
+      tableCell([strong([text(item.label ?? localId(item))])]),
+      tableCell([text('type' in item ? String(item.type) : item.path)]),
       tableCell(descCell.length > 0 ? descCell : [text('')]),
     ]);
-    row.identifier = `${kind.toLowerCase()}-${item.id}`;
+    row.identifier = `${kind.toLowerCase()}-${localId(item)}`;
     row.label = row.identifier;
     return row;
   });
@@ -68,7 +56,10 @@ function renderRegistryTable(
 // Callers filter out the empty case so the page doesn't render a stray
 // "no inputs" sentence without a section heading to anchor it.
 
-export function renderInputsTable(inputs: Input[], prose: ProseParser): any {
+export function renderInputsTable(
+  inputs: readonly Input[],
+  prose: ProseParser,
+): any {
   return renderRegistryTable('Input', inputs, prose);
 }
 
@@ -77,6 +68,9 @@ export function renderInputsTable(inputs: Input[], prose: ProseParser): any {
  * by `output-<id>`, regardless of whether the artifact has been produced or
  * any finding references it via evidence.
  */
-export function renderOutputsTable(outputs: Output[], prose: ProseParser): any {
+export function renderOutputsTable(
+  outputs: readonly Output[],
+  prose: ProseParser,
+): any {
   return renderRegistryTable('Output', outputs, prose);
 }

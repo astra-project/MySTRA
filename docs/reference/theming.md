@@ -1,43 +1,156 @@
-# Theming — for theme authors
+# Theme integration
 
-This page documents the contract between MySTRA and a rich MyST theme. Report authors never need it: on the stock `book-theme` everything renders cleanly with no CSS. A dedicated theme uses the markers and data below to add kind glyphs, per-kind colours, hover preview cards, and richer patterns.
+MySTRA emits readable MyST fallback nodes and a versioned publication payload.
+A rich theme can replace a recognized carrier with shared ASTRA UI, retaining the
+fallback when it cannot decode the publication or resolve a record.
 
-## Recognition markers
+## Record identity
 
-Every placed block carries a stable `astra-<kind>` class on the node bearing its `<kind>-<id>` identifier:
-
-| Class | Element |
-|---|---|
-| `astra-decision` | A decision block |
-| `astra-output`, plus `astra-output--figure` / `--table` / `--metric` / … | An output block, subtyped |
-| `astra-finding` | A finding block |
-| `astra-prior-insight` | A prior-insight admonition |
-| `astra-input` / `astra-inputs` / `astra-outputs` | Single-input table / registries |
-| `astra-option` | An option heading |
-| `astra-universe` | A universe selection table |
-| `astra-subanalysis` | A sub-analysis nav card |
-
-Inline tokens are neutral spans: `span.astra-ref--<kind>` (`decision`, `output`, `finding`, `prior_insight`, `analysis`, `input`, `option`, `evidence`, `universe`, `value`). Each carries a `data.astra` join key — `{ kind, id, path }` (plus value metadata such as the column and filter for `{astra:value}` tokens).
-
-A theme selects a placed node by class or identifier (`.astra-output`, `[identifier^="output-"]`) and joins it to the store below by id — it never reads `astra.yaml`.
-
-## The resolved store
-
-For rich rendering the plugin bakes a **resolved store** onto a hidden `div.astra-store` carrier's `data` on every page: the fully resolved outputs (project-relative paths, parsed table/metric values, recipes, provenance), inputs, decisions, findings, prior insights, and sub-analyses of the page's scope, all keyed by id. Elements referenced across scopes are merged in, keyed by their full dotted path (`reconstruction.xi`).
-
-The exact shape is defined by [`src/transform/resolved-store.ts`](https://github.com/LightconeResearch/MySTRA/blob/main/src/transform/resolved-store.ts) and its exported `ResolvedStore` / `Serialized*` types, importable for programmatic use:
+Placed blocks carry an `astra-<kind>` class and `data.astra`:
 
 ```ts
-import type { ResolvedStore, SerializedOutput } from '@astra-spec/mystra';
+{
+  kind: 'output',
+  id: 'fit',
+  ref: 'stage.outputs.fit', // the SDK element ref
+  universe: 'universes.baseline',    // optional context for this placement
+}
 ```
 
-## Hidden carriers
+`ref` is an SDK ref, independent of a MyST label or HTML identifier.
+An option uses its decision's ref and its option `id`. Evidence uses its insight's
+ref and `evidenceIndex`, the zero-based index in the insight's evidence array.
+Analysis cards and navigation references use `analysisKey`, the SDK analysis key;
+the root key is `""`. Analysis keys and element refs are distinct lookup domains.
 
-Besides the store, the plugin appends two more hidden carriers per page when relevant:
+Inline references use `astra-ref` and `astra-ref--<kind>` classes. Values also
+carry their output/decision ref, selected universe and display metadata (`type`,
+`col`, `filter`, `unit`, or decision `selection` as applicable). The neutral label
+is in the node's children. Keep those children when a rich lookup fails.
 
-- **`div.astra-assets`** — one hidden `image` node per image-typed result (tagged `data.astraAsset = <output-id>`), so MyST's asset pipeline produces a servable hashed URL the theme can rejoin to the store entry.
-- **`div.astra-cites`** — one hidden `cite` node per DOI (both narrative and parenthetical kinds), so MyST's citation pipeline resolves formatted author–year citations and bibliography entries that the theme's hover cards can render instead of raw DOIs.
+The block classes are `astra-decision`, `astra-output`, `astra-input`,
+`astra-finding`, `astra-prior-insight`, `astra-option`, `astra-subanalysis`, and
+`astra-inputs` / `astra-outputs` for the input and output registries. Output
+classes also include `astra-output--<type>`. Custom `:label:` and `:class:`
+options do not change SDK identity. Finding and decision tags remain in
+`node.data.tags`.
 
-## Anchors
+Every placed element of a block carries the block's universe, including each
+record of a registry and each registry row, so a carrier can be rendered without
+its siblings.
 
-Rendered elements carry `<kind>-<id>` identifiers (`output-hubble_diagram`, `decision-algorithm`, `finding-signal_detected`, `prior_insight-recon`, `option-<decision>-<option>`, `universe-<id>`, `analysis-<sub>`), which is what `{astra:ref}` and plain MyST references resolve against. An author's `:label:` option replaces the default identifier on that block.
+## Publication transport v2
+
+Every successfully transformed page receives a hidden
+`div.astra-publication-bundle` with `node.data.astraPublication`:
+
+```ts
+interface AstraPublicationData {
+  schemaVersion: 'astra-publication-bundle.v2';
+  activeAnalysisKey: string;
+  universe?: string;
+  analysis: ResolvedAnalysis;
+  status: StatusReport;
+  resources: Readonly<Record<string, { cacheToken: string }>>;
+}
+```
+
+`analysis` and `status` are the unchanged SDK reports, with their own
+`schema_version` markers. They contain the complete declaration graph and all
+planned results across universes. `activeAnalysisKey` and `universe` are page
+presentation context. A placement's `data.astra.universe` overrides the page's
+universe. No re-resolution is needed when a browser switches universes.
+
+Decode it with the contract module MySTRA publishes on npm. It depends only on
+the SDK, so a theme can import it without MyST's build-time packages:
+
+```ts
+import {
+  astraNodeMetadata,
+  findAstraPublication,
+  type AstraPublication,
+} from '@astra-spec/mystra/publication';
+
+// The first valid carrier in document order, decoded with the SDK's parsers and
+// indexed; resource links are joined back to result IDs; undefined otherwise.
+const publication = findAstraPublication(mdast);
+const placed = astraNodeMetadata(node); // a node's data.astra, fields still unknown
+```
+
+The decoder validates the outer version, the context fields and the resource
+metadata, checks that the active key and universe exist in the index, and does
+not accept pre-v2 payloads. The module also exports the payload, placement and
+artifact types (`AstraPublicationData`, `AstraNodeData`, `AstraArtifactData`) and
+the carrier class names, so a theme never restates them.
+
+Analyses form a graph: use the SDK's cycle-safe graph walkers and indexes rather
+than recursive tree assumptions. A varying result belongs to the analysis owning
+its universe, which can differ from the output's declaring analysis. Use the
+SDK's result selectors to apply that relationship.
+
+## Browser asset URLs
+
+The envelope's `resources` is keyed by opaque `Result.id`, not output ref. A
+result ID can identify a particular universe or pinned result. Its `cacheToken`
+is the SHA-256 of the actual bytes read by the native SDK.
+
+MySTRA separately emits hidden `div.astra-publication-resources` links:
+
+```ts
+{
+  type: 'link',
+  static: true,
+  url: '<source-page-relative immutable resource path>',
+  data: { astraArtifact: { resultId: string, cacheToken: string } },
+  children: [{ type: 'text', value: '<result ID>' }],
+}
+```
+
+MyST copies these resources into the site and rewrites the URLs.
+`findAstraPublication` accepts a URL only when the link immediately follows the
+carrier, the result ID is known, its token matches `resources[resultId]`, and the
+URL is site-relative or HTTP(S); the result is `publication.artifactUrls`.
+The report's `Place.file_path` describes a repository or commit tree and is not
+a browser URL. Never construct an asset URL from it.
+
+The plugin reads actual content with the SDK's lazy `resultResources` handles,
+one per result with available bytes. It streams chunks into a temporary file
+while hashing, then atomically publishes content-hashed files
+under `_build/astra-resources/`. This handles historical commit trees and
+large-file stand-ins without reading the wrong worktree file.
+
+Results of `data` outputs never have a resource: no page displays a dataset, so
+its bytes are neither read nor published. The result remains in
+`analysis.results`, and its place's `file_path` names where the file lives.
+Show that path as text if useful, not as a link.
+
+Resource availability and provenance are independent. A file without a record
+can be published even while its status is `missing` and its recorded-byte state
+is `absent`. Use the verified resource map for display availability and the status
+report for provenance indicators.
+
+## Evidence and citations
+
+Evidence identity is an insight ref plus array index. Use
+`getEvidenceBindings(index, insightRef, evidenceIndex, universe)` to select the
+SDK's effective bindings for the evaluation universe. Each binding retains its
+concrete `output`, optional planned `result`, evaluation `universe` and
+`target_universe` where applicable. Explicitly pinned evidence remains selected
+regardless of the page universe. Evidence cites an output, never a switch; an
+output that reads a switch has a result in each universe.
+
+Use `binding.output` for record lookup and `binding.result` for resource lookup.
+An unplanned output can remain addressable without a result. The aggregate
+`Evidence.cites` list is retained in the raw report, but does not determine
+contextual rendering. No authored switch or pin grammar needs reimplementation.
+
+MySTRA registers literature DOIs with MyST in a hidden `astra-cites` carrier for
+both narrative and parenthetical citations. The host's citation/reference data
+provides bibliography labels and paper URLs; the SDK does not fetch papers.
+
+## Fallbacks
+
+A theme should decode once per document, keep its index and verified asset map in
+context, and override only recognized carriers. On a missing record or malformed
+transport, render the original children. Pure MyST output remains usable without
+ASTRA theme code or a Python service.

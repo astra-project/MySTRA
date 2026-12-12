@@ -7,7 +7,7 @@
 Pull your decisions, outputs, findings, and live numbers in *by reference*.
 One source of truth, no copy-pasted values, no figures that drift out of sync.
 
-[![Docs](https://img.shields.io/badge/docs-online-3178C6.svg)](https://lightconeresearch.github.io/MySTRA/)
+[![Docs](https://img.shields.io/badge/docs-online-3178C6.svg)](https://astra-project.github.io/MySTRA/)
 [![License](https://img.shields.io/badge/license-BSD--3--Clause-blue.svg)](./LICENSE)
 [![MyST](https://img.shields.io/badge/MyST-plugin-DE5C42.svg)](https://mystmd.org/)
 [![status](https://img.shields.io/badge/status-alpha-orange.svg)](#)
@@ -44,12 +44,13 @@ consistent with {astra:cite}`prior_insights.recon_sharpens_bao`.
 :::
 ```
 
-→ the decision links to its full record, the value is interpolated live from
-the result table (uncertainty included), the prior insight renders as a
-citation, and the figure is pulled in with its provenance. Edit `astra.yaml`
-and rerun the analysis; the report updates itself.
+→ the decision renders as its label (a rich theme opens its full record), the
+value is interpolated live from the result table (uncertainty included), the
+prior insight renders as a citation, and the figure is pulled from the resolved
+artifact binding. Edit `astra.yaml` and rerun the analysis; the report updates
+itself.
 
-**[Full documentation →](https://lightconeresearch.github.io/MySTRA/)**
+**[Full documentation →](https://astra-project.github.io/MySTRA/)**
 
 ## Contents
 
@@ -77,7 +78,7 @@ focus on the argument.
 
 | Concern | Single source of truth |
 |---|---|
-| **Data** — what a decision/output/finding *is* | `astra.yaml` (+ `universes/`, `results/`) |
+| **Data** — what a decision/output/finding *is* | `astra.yaml` (including `universes`, plus `results/`) |
 | **Composition** — what appears, where, in what order | your `index.md` |
 | **Presentation** — how it looks | the MyST theme |
 
@@ -87,37 +88,41 @@ decisions of its own.
 
 ## Quick start
 
-MyST loads a plugin from a single bundled `.mjs` file referenced by URL — there
-is nothing to `npm install`. Point your ASTRA project's `myst.yml` at the latest
-release artifact and list your pages:
+MyST loads a plugin from a single bundled `.mjs` file referenced by URL — an
+ASTRA project has nothing to `npm install`. Point your ASTRA project's `myst.yml`
+at a release of the plugin and list your pages:
 
 ```yaml
 version: 1
 project:
   plugins:
-    - https://github.com/LightconeResearch/MySTRA/releases/latest/download/mystra.mjs
+    - https://github.com/astra-project/MySTRA/releases/download/v0.1.0rc2/mystra.mjs
   toc:
     - file: index.md
 site:
-  template: book-theme
+  template: https://github.com/jupyter-book/myst-theme/releases/download/myst-to-react%402.1.1/book-theme.zip
 ```
 
-The `…/releases/latest/download/…` URL always tracks the newest release; pin a
-specific version by swapping `latest` for a tag (e.g. `download/v0.0.1/`). MyST
-fetches and caches the file on the first build.
+This pins `v0.1.0rc2`, which reads ASTRA 0.1 as of astra-spec 0.1.0rc3; MyST fetches and
+caches the file on the first build. `…/releases/latest/download/mystra.mjs`
+tracks the newest stable release instead. GitHub's `latest` skips release
+candidates, so that URL reads ASTRA 0.1 analyses only from v0.1.0 on.
 
-Then run the stock MyST CLI from the project directory:
+The example pins the stock book theme to 2.1.1. Theme 2 requires MyST CLI
+1.11.0 or newer. With Node.js 22+ and Git installed, run these commands from
+your ASTRA project root.
 
 ```bash
+npm install -g mystmd@1.15.0
 myst start        # → http://localhost:3000
 ```
 
-That's it — no custom server and no build step of your own. MySTRA reads
-`astra.yaml` from the working directory — run `myst` from the ASTRA project
-root — and resolves the first universe in `universes/`.
+MySTRA reads `astra.yaml` from the working directory. The SDK resolves all universes together, and page presentation defaults to the first authored root universe. Set `astra_universe: universes.baseline` in page frontmatter or the `universe` role/directive option to choose explicitly.
 
 For a five-minute walk-through, see
-[getting started](https://lightconeresearch.github.io/MySTRA/getting-started/).
+[getting started](https://astra-project.github.io/MySTRA/getting-started/).
+
+MySTRA reads ASTRA 0.1 analyses; earlier spec versions are unsupported.
 
 ## Authoring
 
@@ -138,7 +143,7 @@ the first collection keyword fixes the target.
 outputs.hubble_diagram                  an output (figure / table / metric / …)
 decisions.algorithm                     a decision
 decisions.algorithm.gp                  a child — one option of a decision
-findings.sig.fig1                       a child — one evidence record of a finding
+findings.sig.0                          a child — one evidence record of a finding
 prior_insights.recon_sharpens_bao       a prior insight
 inputs.raw_catalog                      an input
 reconstruction.outputs.xi               an output in the `reconstruction` sub-analysis
@@ -146,12 +151,12 @@ reconstruction                          the sub-analysis itself
 outputs                                 a whole collection (a registry)
 ```
 
-Collections are the `astra.yaml` keys: `inputs`, `outputs`, `decisions`,
-`findings`, `prior_insights` (hyphen alias `prior-insights`), `analyses`,
-`universes`. A sub-analysis id may be written directly (the `analyses.` prefix is
+Collections are the addressable `astra.yaml` keys: `inputs`, `outputs`,
+`decisions`, `findings`, `prior_insights`, and `analyses`. A sub-analysis id may
+be written directly (the `analyses.` prefix is
 implied) and nests to any depth (`clustering.correlation.outputs.xi`). Paths
 always resolve from the **root analysis**, so a path means the same thing on
-every page (a leading `/` is tolerated).
+every page. Malformed or non-canonical paths are rejected rather than normalized.
 
 ### Inline references — the `{astra}` role
 
@@ -162,13 +167,11 @@ which confirms {astra}`findings.signal_detected`.
 {astra}`our preferred method <decisions.algorithm>`     # custom display text
 ```
 
-Each renders as a neutral text label (a rich theme adds a kind glyph and a hover
-preview card). A few specialised variants follow MyST's colon convention
+Each renders as a neutral text label (a rich theme adds a kind glyph and a record
+dialog). A few specialised variants follow MyST's colon convention
 (`{cite:p}` / `{cite:t}`):
 
 ```markdown
-{astra:ref}`outputs.hubble_diagram`                     # "Figure 3" (like {ref}; supports %s)
-{astra:ref}`see Fig. %s <outputs.hubble_diagram>`       # ({astra:numref} works as an alias)
 {astra:cite}`prior_insights.recon_sharpens_bao`         # "(Chen et al., 2024)"  — parenthetical
 {astra:cite:t}`prior_insights.recon_sharpens_bao`       # "Chen et al. (2024)"   — textual
 ```
@@ -179,13 +182,13 @@ preview card). A few specialised variants follow MyST's colon convention
 :::{astra} decisions.algorithm
 :::                                   # the decision + its tabbed options
 :::{astra} outputs.hubble_diagram
-:::                                   # the figure (or table / metric), with provenance
+:::                                   # the figure (or table / metric)
 :::{astra} findings.signal_detected
-:::                                   # claim + notes + scope + evidence
+:::                                   # claim + description + scope + evidence
 :::{astra} prior_insights.recon_sharpens_bao
 :::                                   # the prior insight as an admonition
 :::{astra} reconstruction
-:::                                   # a nav card linking to the sub-analysis page
+:::                                   # a neutral sub-analysis summary card
 :::{astra} outputs
 :::                                   # a whole collection → the outputs registry
 :::{astra} reconstruction.inputs
@@ -198,8 +201,9 @@ Options follow MyST's `:key: value` form:
 |---|---|
 | `:label:` | Cross-reference label for the rendered block (manage the anchor yourself). |
 | `:caption:` | Caption text (figure / table outputs). |
-| `:compact:` | Findings: claim + notes + scope only (no evidence figures). |
-| `:show:` / `:hide:` | Findings: parts to include / exclude (`claim, notes, scope, evidence`). |
+| `:compact:` | Findings: claim + description + scope only (no evidence figures). |
+| `:show:` / `:hide:` | Findings: parts to include / exclude (`claim, description, scope, evidence`). |
+| `:universe:` | Universe for this placement (e.g. `universes.alternate`), overriding the page default. |
 | `:class:` | Extra CSS class(es) on the rendered block. |
 
 ### Live values — never hard-type a measured number
@@ -208,35 +212,39 @@ Pull a number straight from the resolved analysis at build time:
 
 ```markdown
 {astra:value col=DV_over_rd where="tracer=lrg3_elg1" err=DV_over_rd_std}`outputs.bao_distance_table`  → 19.88 ± 0.17
-{astra:value col=alpha1 where="tracer=elg1 recon=Pre" sig=3}`outputs.bao_alpha_values`                → 0.0696
-{astra:value}`outputs.chi2_reduced`                                                                    → a metric's scalar
-{astra:value}`decisions.algorithm`                                                                     → the selected option
+{astra:value col=alpha1 where="tracer=elg1 recon=Pre" sig=3}`outputs.bao_alpha_values`     → 0.0696
+{astra:value}`outputs.chi2_reduced`                                                         → a metric's scalar
+{astra:value}`decisions.algorithm`                                                          → the selected option
 ```
 
 The body is the path; the selection is expressed as role options: `col=` picks
 the column, `where="key=val …"` filters rows (all pairs must match,
-case-insensitively), `err=<col>` names the uncertainty column to append as
-`± <value>`, and `sig=N` sets significant figures. A metric output
-interpolates its scalar directly with no options, appending its own
-uncertainty automatically when it has one; a `decisions.<id>` path renders
-the option selected under the active universe.
+case-insensitively), `err=<col>` appends that column as the `± uncertainty`
+(a missing column is a build error), `sig=N` sets
+significant figures, and `universe=` reads another universe's result. A
+metric output interpolates its scalar, and its own uncertainty when it has
+one, directly with no options; a
+`decisions.<id>` path renders the option selected under the active universe.
 
 ### Native cross-references
 
-Every embedded element carries a stable MyST anchor `<kind>-<id>`
-(`output-hubble_diagram`, `decision-algorithm`, `finding-signal_detected`, …),
-so plain MyST links work against it from anywhere in the project:
+Give an embedded block an explicit `:label:` and use MyST's standard `{ref}`
+role. This keeps project-wide anchor naming in the document, where MyST can
+validate it, instead of inventing an unscoped ASTRA identifier:
 
 ```markdown
-[](#output-hubble_diagram)              # auto-filled, numbered link text
-[the diagram](#output-hubble_diagram)   # custom text
+:::{astra} outputs.hubble_diagram
+:label: fig-hubble
+:::
+
+{ref}`fig-hubble`
 ```
 
 Everything else — prose, math, figures you author yourself, the table of
 contents, multi-page structure — is ordinary MyST. The
-[authoring guide](https://lightconeresearch.github.io/MySTRA/authoring/) covers
+[authoring guide](https://astra-project.github.io/MySTRA/authoring/) covers
 each surface in depth, including
-[multi-page reports](https://lightconeresearch.github.io/MySTRA/authoring/multi-page/)
+[multi-page reports](https://astra-project.github.io/MySTRA/authoring/multi-page/)
 that mirror your sub-analyses.
 
 ## Themes
@@ -245,10 +253,12 @@ On the stock `book-theme` with no stylesheet, the document is already clean and
 readable: decisions are dropdowns, outputs are real figures/tables, findings and
 prior insights are cards, numbers show their value. **No user CSS required.**
 
-A dedicated MyST theme can go further — kind glyphs, per-kind colours, hover
-preview cards — driven by the stable `astra-*` classes and the resolved data
-store the plugin bakes into every page. Building one? The contract is documented
-in [theming](https://lightconeresearch.github.io/MySTRA/reference/theming/).
+A dedicated MyST theme can go further — kind glyphs, per-kind colours, record
+dialogs, and shared ASTRA UI — driven by the stable `astra-*` classes,
+explicit record/analysis identity, and SDK publication bundle the plugin bakes
+into every page. Building one? Install `@astra-spec/mystra` and import its
+types and decoder from `@astra-spec/mystra/publication`; the contract is
+documented in [theming](https://astra-project.github.io/MySTRA/reference/theming/).
 
 ## What MyST handles for you
 
@@ -266,7 +276,8 @@ Working on the plugin itself (not needed to *use* it):
 npm install
 npm run build    # type-check + compile
 npm run bundle   # bundle the single-file plugin → dist/mystra.mjs
-npm test         # plugin-emission + store + parser tests
+npm test         # SDK boundary + plugin-emission + parser tests
+npm run test:html  # build and check a stock MyST site (Node.js 22+)
 ```
 
 ## License

@@ -4,21 +4,29 @@
 
 ```markdown
 {astra:value col=DV_over_rd where="tracer=lrg3_elg1" err=DV_over_rd_std}`outputs.bao_distance_table`   → 19.88 ± 0.17
-{astra:value col=alpha1 where="tracer=elg1 recon=Pre" sig=3}`outputs.bao_alpha_values`                 → 0.0696
-{astra:value}`outputs.chi2_reduced`                                                                     → 1.5
-{astra:value}`decisions.algorithm`                                                                      → MultiGrid
+{astra:value col=alpha1 where="tracer=elg1 recon=Pre" sig=3}`outputs.bao_alpha_values`      → 0.0696
+{astra:value}`outputs.chi2_reduced`                                                          → 1.5
+{astra:value}`decisions.algorithm`                                                           → MultiGrid
 ```
 
 Edit `astra.yaml` or rerun the analysis, rebuild, and every number in the prose updates itself.
+
+The body names a metric or table output, or a decision. `data` outputs are never
+read; see [result content](../reference/configuration.md#result-content).
+
+The neutral text is also self-describing for rich themes: its ASTRA metadata
+retains the owning record path plus the selected decision option, table
+column/filter, or parsed metric unit when available.
 
 ## Options
 
 | Option | Meaning |
 |---|---|
 | `col=<column>` | The column to read (required for table outputs). |
-| `where="<key>=<val> …"` | Row filters — space- or comma-separated `key=value` pairs; every pair must match, case-insensitively. Alias: `filter=`. |
-| `err=<column>` | Uncertainty column to append as `± <value>` (table outputs). A metric's own uncertainty, when it has one, is appended automatically — no option needed. |
+| `where="<key>=<val> …"` | Row filters — space- or comma-separated `key=value` pairs; every pair must match, case-insensitively. |
+| `err=<column>` | Table outputs: the uncertainty column to append as `± <value>`. A column that doesn't exist is a build error. Metric outputs need no option: their own uncertainty is appended automatically. |
 | `sig=<N>` | Significant figures for the value (default 4; uncertainties render with 2). |
+| `universe=<ref>` | Universe to read, as a complete ref such as `universes.alternate`. Defaults to the page's universe; see [configuration](../reference/configuration.md#project-root-and-universe). |
 
 Option values without spaces can be unquoted (`col=alpha`); quote anything with spaces (`where="tracer=lrg3 recon=Post"`).
 
@@ -34,11 +42,11 @@ The LRG3 bin gives $D_V/r_d =$
 {astra:value col=DV_over_rd where="tracer=lrg3" err=DV_over_rd_std}`outputs.bao_distance_table`.
 ```
 
-The filter must select **exactly the row you mean** — if no row matches, the role renders an inline error naming the filter, so a stale filter is visible in the preview rather than silently wrong. Naming an `err=` column that doesn't exist is treated the same way: it renders an inline error rather than silently dropping the uncertainty, since you asked for that column by name. Omit `err=` if the table has no uncertainty to show.
+The filter should select **exactly the row you mean**. When several rows match, the first one is used. If no row matches, the role renders an inline error naming the filter, so a stale filter is visible in the preview rather than silently wrong.
 
 ## Metric outputs
 
-A metric output — a JSON scalar, a `[value, uncertainty]` pair, or a `{value, uncertainty, unit}` object — interpolates its value directly, no options needed. If it carries an uncertainty, that uncertainty is appended automatically:
+A metric output — a JSON scalar, a `[value, uncertainty]` pair, or a `{value, uncertainty, unit}` object — interpolates its value directly, no options needed. When the metric carries an uncertainty, it is appended automatically as `± <uncertainty>`:
 
 ```markdown
 The combined fit gives $\chi^2_\nu =$ {astra:value}`outputs.chi2_reduced`,

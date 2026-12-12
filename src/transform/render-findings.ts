@@ -1,22 +1,19 @@
 /**
  * Renders each finding as one `div` carrier bearing `finding-<id>`,
  * containing the neutral fallback: an h3 claim heading, the author's
- * notes prose, scope, and evidence blocks. Nesting the fallback
+ * description prose, scope, and evidence blocks. Nesting the fallback
  * inside the carrier means a rich theme that overrides the carrier
  * replaces the fallback with it — the same pattern the output /
  * prior-insight carriers follow. Tags ride along on the carrier's
  * mdast `data` slot for consumers that want to compose grouping or
  * relations.
  *
- * No implicit relational inference. Earlier versions emitted
- * crossReferences to "tag-overlapping" decisions — same shape as
- * the deleted TAG_TO_SECTION ontology, just inverted. Relations
- * between elements are narrated in the report, where the author
- * references both sides explicitly; the renderer doesn't
- * synthesise them.
+ * Relations between elements are narrated in the report, where the author
+ * references both sides explicitly; the renderer does not infer them from
+ * overlapping tags.
  */
 
-import type { Insight, Output } from '@astra-spec/sdk';
+import type { Insight, ResolvedAnalysisIndex } from '@astra-spec/sdk';
 import {
   carrierDiv,
   heading,
@@ -24,7 +21,6 @@ import {
   text,
   emphasis,
 } from './ast-helpers.js';
-import type { ArtifactResolver } from '../loader.js';
 import type { ProseParser } from './prose.js';
 import { renderEvidenceBlock } from './render-evidence.js';
 
@@ -32,21 +28,21 @@ export function renderFinding(
   finding: Insight,
   index: number,
   findingId: string,
-  results: ArtifactResolver,
-  outputs: Map<string, Output>,
+  analysisIndex: ResolvedAnalysisIndex,
   prose: ProseParser,
-  opts?: {
-    /** Parts to render (of notes / scope / evidence); all when absent. The
-     *  claim heading — the finding's identifier carrier — is always kept. */
-    parts?: Set<string>;
+  opts: {
+    /** Parts to render (of description / scope / evidence). The claim heading —
+     *  the finding's identifier carrier — is always kept. */
+    parts: Set<string>;
+    universe?: string;
+    resultPath: (resultId: string) => string | undefined;
     /** Absolute artifact path → servable URL, for figure evidence. */
-    resultUrl?: (absPath: string) => string;
+    resultUrl: (absPath: string) => string;
     /** The page's vfile, for broken-reference diagnostics. */
     vfile?: any;
   },
 ): any[] {
-  const parts = opts?.parts;
-  const has = (part: string) => !parts || parts.has(part);
+  const has = (part: string) => opts.parts.has(part);
   const nodes: any[] = [];
 
   // Finding heading: claim parsed as inline Markdown so emphasis and
@@ -57,8 +53,8 @@ export function renderFinding(
 
   // Notes parse as full Markdown — block-level structure (multiple
   // paragraphs, lists, code blocks) is intentionally allowed.
-  if (has('notes') && finding.notes) {
-    nodes.push(...prose.blocks(finding.notes));
+  if (has('description') && finding.description) {
+    nodes.push(...prose.blocks(finding.description, 4));
   }
 
   // Scope
@@ -68,11 +64,13 @@ export function renderFinding(
 
   // Evidence blocks (figures, tables, artifact references)
   if (has('evidence')) {
-    for (const evidence of finding.evidence ?? []) {
+    for (const [evidenceIndex] of finding.evidence.entries()) {
       nodes.push(
-        ...renderEvidenceBlock(evidence, results, outputs, prose, {
-          resultUrl: opts?.resultUrl,
-          vfile: opts?.vfile,
+        ...renderEvidenceBlock(analysisIndex, finding, evidenceIndex, prose, {
+          universe: opts.universe,
+          resultPath: opts.resultPath,
+          resultUrl: opts.resultUrl,
+          vfile: opts.vfile,
         }),
       );
     }

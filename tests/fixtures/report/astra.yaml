@@ -1,0 +1,9 @@
+spec_version: "0.1.0"
+outputs:
+  fit:
+    type: metric
+    format: json
+    description: "Replaces the ~~preliminary fit~~."
+    recipe: {command: 'fit > {output}'}
+universes:
+  baseline: {}

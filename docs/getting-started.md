@@ -8,19 +8,19 @@ If you'd rather see the authoring vocabulary first, jump to the [authoring guide
 
 MySTRA renders reports *on top of* an ASTRA analysis, so you need:
 
-1. **An ASTRA project** — a directory with an `astra.yaml`, a universe in `universes/` (its decision selections drive the report), and (for figures/tables/values) materialised results in `results/`. New to ASTRA? Start with the [ASTRA getting-started guide](https://astra-spec.org/latest/getting-started/) first.
-2. **The MyST CLI** (`mystmd`), which needs Node ≥ 18:
+1. **An ASTRA 0.1 project** — a folder in a Git repository with an `astra.yaml`, authored universe entries, tracked inputs and materialized results. Git must be available on PATH. New to ASTRA? Start with the [ASTRA getting-started guide](https://astra-spec.org/latest/getting-started/) first.
+2. **Node.js 22+ and the MyST CLI.** The commands below install `mystmd` 1.15.0, the version tested with the stock book theme in this guide.
 
     === "npm"
 
         ```bash
-        npm install -g mystmd
+        npm install -g mystmd@1.15.0
         ```
 
     === "pip / uv"
 
         ```bash
-        uv tool install mystmd     # or: pip install mystmd
+        uv tool install mystmd==1.15.0     # or: pip install mystmd==1.15.0
         ```
 
     Verify with `myst --version`.
@@ -29,27 +29,31 @@ There is nothing to install for MySTRA itself: MyST loads a plugin from a single
 
 ## Register the plugin
 
-In your ASTRA project directory, create a `myst.yml` that points at the latest release artifact and lists your pages:
+In your ASTRA project directory, create a `myst.yml` that points at a release of the plugin and lists your pages:
 
 ```yaml title="myst.yml"
 version: 1
 project:
   plugins:
-    - https://github.com/LightconeResearch/MySTRA/releases/latest/download/mystra.mjs
+    - https://github.com/astra-project/MySTRA/releases/download/v0.1.0rc2/mystra.mjs
   toc:
     - file: index.md
 site:
-  template: book-theme
+  template: https://github.com/jupyter-book/myst-theme/releases/download/myst-to-react%402.1.1/book-theme.zip
 ```
 
-The `…/releases/latest/download/…` URL always tracks the newest release; MyST fetches and caches the file on the first build.
+The plugin URL pins `v0.1.0rc2`, the MySTRA release that reads ASTRA 0.1 as of astra-spec 0.1.0rc3. The template URL pins book theme 2.1.1 so a clean build fetches the same renderer. The short name `book-theme` tracks upstream releases.
 
-!!! tip "Pin a version"
-    MySTRA is pre-1.0 and the vocabulary may change between releases. For anything you intend to keep building, pin a specific version by swapping `latest` for a tag:
+Theme 2 requires `mystmd` 1.11.0 or newer. If your project must stay on CLI 1.10.1, set `site.template` to `https://github.com/jupyter-book/myst-theme/releases/download/myst-to-react%401.4.1/book-theme.zip`, the last theme 1 release, as the [MyST theme upgrade notes](https://blog.jupyter.org/posts/2026/new-release-myst-theme-2-0-with-an-upgraded-web-stack-breadcrumbs-and-redirects/) describe.
+
+!!! tip "Pinned or latest"
+    MySTRA is pre-1.0 and the vocabulary may change between releases, so keep a pinned tag for anything you intend to keep building. To track the newest stable release instead, use:
 
     ```yaml
-    - https://github.com/LightconeResearch/MySTRA/releases/download/v0.0.1/mystra.mjs
+    - https://github.com/astra-project/MySTRA/releases/latest/download/mystra.mjs
     ```
+
+    GitHub's `latest` skips release candidates, so this URL reads ASTRA 0.1 analyses only from v0.1.0 on.
 
 ## Project layout
 
@@ -57,16 +61,12 @@ MySTRA expects the standard ASTRA conventions:
 
 ```
 my-analysis/
-├── astra.yaml          Analysis specification (decisions, findings, outputs, …)
-├── universes/
-│   └── baseline.yaml   Decision selections for the baseline universe
+├── astra.yaml          Analysis specification, including universes
 ├── results/
-│   └── baseline/<output-id>/<output-id>.png   Materialised result artifacts
+│   └── baseline/<output-id>.png               Materialised result artifacts
 ├── myst.yml            Registers the plugin; lists pages
 └── index.md            Your report (+ optional sub-analysis pages)
 ```
-
-MySTRA never scans the results tree: it computes each output's directory deterministically from the convention above (the analysis's `path:` + universe + output id) and resolves the artifact file lazily, as it renders. A sub-analysis that declares `path: ./analyses/<sub>` roots its own `results/<universe>/` there.
 
 ## Write your first references
 
@@ -102,10 +102,10 @@ Run the stock MyST CLI from the project directory:
 myst start        # → http://localhost:3000
 ```
 
-That's it — no custom server and no build step of your own. MySTRA reads `astra.yaml` from the working directory and resolves the first universe in `universes/`.
+MySTRA reads `astra.yaml` from the working directory and resolves all universes through the native TypeScript SDK. Page presentation defaults to the first authored root universe; set `astra_universe: universes.baseline` in page frontmatter to choose explicitly. See [configuration](reference/configuration.md#project-root-and-universe).
 
 !!! note "Editing `astra.yaml` while the server runs"
-    `myst start` watches your Markdown files, not the ASTRA spec. The plugin does detect spec and universe edits (it checks file modification times), but a re-render is only triggered by a Markdown change — so after editing `astra.yaml`, re-save any `.md` page (or restart the server) to see the update.
+    `myst start` watches your Markdown files, not the ASTRA spec. Whenever MyST renders a page, the plugin obtains fresh reports and result bytes; only concurrent work is shared. A re-render is still triggered by a Markdown change, so after editing `astra.yaml`, re-save any `.md` page (or restart the server) to see the update.
 
 ## Build for publication
 
@@ -113,10 +113,10 @@ That's it — no custom server and no build step of your own. MySTRA reads `astr
 myst build --html
 ```
 
-produces a static site in `_build/html/` that you can host anywhere. All referenced result artifacts are copied and hashed by MyST's asset pipeline; the output is fully self-contained.
+produces a static site in `_build/html/` that you can host anywhere. MyST's asset pipeline copies and hashes every result a page displays, so the output is fully self-contained. Data outputs are named by their file path rather than copied.
 
 ## Next steps
 
 - Learn the full [path grammar](authoring/paths.md) — one idea that drives every surface.
 - Split a large report into [multiple pages](authoring/multi-page.md) that mirror your sub-analyses.
-- Building a theme? See [theming](reference/theming.md) for the classes and the resolved store the plugin emits.
+- Building a theme? See [theming](reference/theming.md) for the classes, SDK refs and publication bundle the plugin emits.

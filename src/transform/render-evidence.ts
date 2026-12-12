@@ -1,23 +1,12 @@
-/**
- * Renders evidence blocks.
- *
- * Source-of-truth split:
- *   - DOI evidence: cited via the citation pipeline (cite + hover
- *     metadata if cached; plain DOI link otherwise).
- *   - Artifact evidence: looks up the referenced output in the
- *     analysis's `outputs` map. The output's `type` drives how the
- *     artifact renders; `label` and `description` carry the
- *     caption-equivalent metadata. There is no separate
- *     figure/table selector on Evidence — those would conflate the
- *     'what kind' concern that already lives on Output (astra-spec
- *     v0.0.6 OutputType: metric / figure / table / data / report).
- *
- *   Citations as:
- *     **Author et al. (Year)** — [DOI](link)
- *     > "quoted text"
- */
-
-import type { Evidence, Output } from '@astra-spec/sdk';
+/** Render DOI citations and contextual artifact evidence from SDK bindings. */
+import {
+  getEvidenceBindings,
+  type Evidence,
+  type Insight,
+  type Output,
+  type ResolvedAnalysisIndex,
+  type Result,
+} from '@astra-spec/sdk';
 import {
   paragraph,
   text,
@@ -37,17 +26,20 @@ import {
   tableCell,
   carrierDiv,
 } from './ast-helpers.js';
-import { readMetric } from './resolved-store.js';
-import type { ArtifactResolver } from '../loader.js';
+import { readMetric } from './parse-metric.js';
 import type { ProseParser } from './prose.js';
 import { fileExt, parseTableData, type TableData } from './parse-table-data.js';
 import { reportWarn } from '../diagnostics.js';
+import { publishesBytes } from '../project.js';
 
 /** Options threaded from the plugin surfaces into evidence rendering. */
 export interface EvidenceRenderOptions {
+  universe?: string;
+  /** Actual bytes for an opaque cited result ID, separate from output refs. */
+  resultPath: (resultId: string) => string | undefined;
   /** Absolute artifact path → servable URL (the plugin passes a
-   *  project-relative mapping so MyST's asset pipeline copies the file). */
-  resultUrl?: (absPath: string) => string;
+   *  source-page-relative mapping so MyST's asset pipeline copies the file). */
+  resultUrl: (absPath: string) => string;
   /** The page's vfile — broken references warn through MyST's channel. */
   vfile?: any;
 }
@@ -55,29 +47,72 @@ export interface EvidenceRenderOptions {
 /**
  * Render a single evidence item as AST nodes.
  *
- * `outputs` is the host analysis's id→Output map; artifact
- * evidence dispatches on the referenced output's `type`. Broken
- * references (artifact id not declared) warn through the vfile
- * channel rather than silently rendering nothing.
+ * The SDK selects effective bindings in the evaluation universe, retaining
+ * explicit pins and concrete outputs even when no result is planned.
  *
  * DOI evidence renders as a plain DOI link. Resolving the citation
  * (author–year text, a reference list) is delegated to MyST natively;
  * MySTRA no longer carries its own DOI resolver/cache.
  */
 export function renderEvidenceBlock(
-  evidence: Evidence,
-  results: ArtifactResolver,
-  outputs: Map<string, Output>,
+  index: ResolvedAnalysisIndex,
+  insight: Insight,
+  evidenceIndex: number,
   prose: ProseParser,
-  opts?: EvidenceRenderOptions,
+  opts: EvidenceRenderOptions,
 ): any[] {
+  const evidence = insight.evidence[evidenceIndex];
+  if (!evidence) return [];
   if (evidence.doi) {
     return renderLiteratureEvidence(evidence);
   }
   if (evidence.artifact) {
-    return renderArtifactEvidence(evidence, results, outputs, prose, opts);
+    const bindings = getEvidenceBindings(
+      index, insight.ref, evidenceIndex, opts.universe,
+    ) ?? [];
+    const nodes = bindings.flatMap((binding) => {
+      const entry = binding.output
+        ? index.elementByRef.get(binding.output)
+        : undefined;
+      const output = entry?.collection === 'outputs' ? entry.element : undefined;
+      const result = binding.result
+        ? index.resultById.get(binding.result)
+        : undefined;
+      if (output && result && !publishesBytes(output)) {
+        return [dataReference(output, evidence.artifact!, result)];
+      }
+      const path = result ? opts.resultPath(result.id) : undefined;
+      if (!output || !path) {
+        return [pendingOutput(output?.label ?? evidence.artifact!)];
+      }
+      switch (output.type) {
+        case 'figure':
+          return figureBlock(output, evidence.artifact!, opts.resultUrl(path), prose);
+        case 'table':
+          return renderTableArtifact(output, evidence.artifact!, path, opts.vfile);
+        default:
+          return renderInlineArtifact(output, evidence.artifact!, path, opts.vfile);
+      }
+    });
+    if (!bindings.length) nodes.push(pendingOutput(evidence.artifact));
+    if (evidence.quote) {
+      nodes.unshift(blockquote([paragraph([text(evidence.quote.exact)])]));
+    }
+    return nodes;
   }
   return [];
+}
+
+/**
+ * A data output's bytes are never read or published, so it is named by the
+ * file at its result's default place instead.
+ */
+function dataReference(output: Output, artifactId: string, result: Result): any {
+  const file = result.places[0]?.file_path;
+  return paragraph([
+    strong([text(`${output.label ?? artifactId}: `)]),
+    file ? inlineCode(file) : text('data output'),
+  ]);
 }
 
 /** The "declared but not produced yet" admonition, shared by every surface. */
@@ -89,24 +124,9 @@ function pendingOutput(artifactId: string): any {
 }
 
 /**
- * The servable URL of a produced artifact. Callers with a real URL mapping
- * (the plugin) pass `resultUrl`; without one the legacy content-server
- * `/static/<id>.<ext>` scheme is the fallback — this is the only place that
- * scheme exists.
- */
-function artifactUrl(
-  artifactId: string,
-  resultPath: string,
-  resultUrl?: (absPath: string) => string,
-): string {
-  return resultUrl ? resultUrl(resultPath) : `/static/${artifactId}.${fileExt(resultPath)}`;
-}
-
-/**
- * A figure output as `container[figure]` (image + caption). The identifier
- * is set only in directive context — in evidence context the `output-<id>`
- * xref carrier lives on the per-output registry row, since a single output
- * may be cited by multiple findings.
+ * A figure output as `container[figure]` (image + caption). Standalone output
+ * blocks receive an identifier; evidence figures do not, because one output
+ * can support multiple findings.
  */
 function figureBlock(
   output: Output,
@@ -130,8 +150,8 @@ function figureBlock(
 
 /**
  * Format a DOI as a plain link to `doi.org`. (Citation resolution — a
- * reference list, author–year labels — is MyST's job once a bibliography
- * is wired; see SPEC.md §6.)
+ * reference list and author–year labels — is MyST's job once a bibliography
+ * is wired.)
  */
 function formatCiteNode(doi: string): any {
   return link(`https://doi.org/${doi}`, [text(doi)]);
@@ -140,10 +160,7 @@ function formatCiteNode(doi: string): any {
 /**
  * A DOI cite, optionally preceded by an attributed quote blockquote. Shared by
  * standalone literature evidence and per-insight evidence so both render the
- * same `> "quote"` / `— DOI` shape. There is no figure/table selector on
- * Evidence in astra-spec v0.0.6 — the author cites a paper here; to point at a
- * specific figure, narrative prose ("see Figure 3 in [Smith (2020)](…)") is the
- * route.
+ * same `> "quote"` / `— DOI` shape.
  */
 function renderDoiEvidence(doi: string, quote?: { exact: string }): any[] {
   if (quote) {
@@ -161,19 +178,14 @@ function renderLiteratureEvidence(evidence: Evidence): any[] {
 
 /**
  * Render a single Output as a standalone block (not as evidence under a
- * finding). Used by the `astra:output` MyST directive: an author imports
- * one output by id and gets the figure / table / metric rendering inline
- * in their prose.
+ * finding). The `{astra}` directive uses this for addressed outputs.
  *
- * Differences from `renderArtifactEvidence`:
- *   - The figure container carries the `output-<id>` identifier so the
- *     block is the cross-reference anchor (in evidence context the table
- *     row is the carrier; in directive context the rich block is).
- *   - The figure image URL is built via the optional `resultUrl` callback
- *     so callers outside the content server (the plugin) can emit a real
- *     project-relative path instead of the `/static/<basename>` mount.
- *     Defaults to the `/static/` scheme when no callback is given.
- *   - There is no Evidence, so metric/data/report render without a quote.
+ * Differences from evidence rendering:
+ *   - The figure container carries the `output-<id>` identifier.
+ *   - The figure image URL is built via `resultUrl`, which emits the
+ *     source-page-relative path MyST hands to its asset pipeline.
+ *   - There is no Evidence, so metric/report render without a quote.
+ *   - A data output names its result's file instead of reading it.
  *
  * A declared-but-unproduced output renders the same "Pending Output"
  * admonition as evidence rendering.
@@ -181,17 +193,18 @@ function renderLiteratureEvidence(evidence: Evidence): any[] {
 export function renderOneOutput(
   output: Output,
   artifactId: string,
-  results: ArtifactResolver,
+  result: Result | undefined,
   prose: ProseParser,
-  opts?: EvidenceRenderOptions,
+  opts: EvidenceRenderOptions,
 ): any[] {
-  const resultPath = results(artifactId);
   const identifier = `output-${artifactId}`;
+  if (result && !publishesBytes(output)) {
+    return [carrierDiv([dataReference(output, artifactId, result)], identifier)];
+  }
+  const resultPath = result ? opts.resultPath(result.id) : undefined;
   if (!resultPath) {
-    // Wrap the pending admonition in the identifier-bearing carrier div (the
-    // same contract as decisions/findings since #11): cross-references and
-    // rich-theme joins resolve even before the artifact is produced — the
-    // store entry exists (label, description, provenance) without it.
+    // Keep the identifier-bearing carrier even before the artifact is
+    // produced, because the resolved record still exists for rich themes.
     return [carrierDiv([pendingOutput(artifactId)], identifier)];
   }
 
@@ -200,7 +213,7 @@ export function renderOneOutput(
       return figureBlock(
         output,
         artifactId,
-        artifactUrl(artifactId, resultPath, opts?.resultUrl),
+        opts.resultUrl(resultPath),
         prose,
         identifier,
       );
@@ -223,13 +236,13 @@ export function renderOneOutput(
     case 'metric':
       // One `div` carrier holds the whole neutral fallback (a readable
       // "label: value ± uncertainty unit" sentence), so a rich theme that
-      // overrides the carrier renders its big-stat from `store.metric` and
-      // replaces the fallback wholesale — the #11 pattern.
-      return [carrierDiv(metricFallback(output, artifactId, resultPath, opts?.vfile), identifier)];
+      // overrides the carrier renders its big-stat from the publication bundle and
+      // replaces the fallback wholesale.
+      return [carrierDiv(metricFallback(output, artifactId, resultPath, opts.vfile), identifier)];
     default: {
-      // data / report: render inline, then tag the first node with
-      // the `output-<id>` carrier so cross-references resolve to it.
-      const nodes = renderInlineArtifact(output, artifactId, resultPath, undefined, opts?.vfile);
+      // report: render inline, then tag the first node as the `output-<id>`
+      // carrier.
+      const nodes = renderInlineArtifact(output, artifactId, resultPath, opts.vfile);
       if (nodes.length > 0 && !nodes[0].identifier) {
         nodes[0].identifier = identifier;
         nodes[0].label = identifier;
@@ -258,69 +271,15 @@ function metricFallback(
       strong([text(`${output.label ?? artifactId}: `)]),
       text(String(metric.value)),
     ];
-    const uncertainty = metric.uncertainty ?? metric.error;
+    const uncertainty = metric.uncertainty;
     if (uncertainty !== undefined && uncertainty !== '') {
       parts.push(text(` \u00B1 ${uncertainty}`));
     }
-    const unit = metric.unit ?? metric.units;
+    const unit = metric.unit;
     if (unit) parts.push(text(` ${unit}`));
     return [paragraph(parts)];
   }
   return renderTabularFile(resultPath, artifactId, output.label ?? artifactId, vfile);
-}
-
-function renderArtifactEvidence(
-  evidence: Evidence,
-  results: ArtifactResolver,
-  outputs: Map<string, Output>,
-  prose: ProseParser,
-  opts?: EvidenceRenderOptions,
-): any[] {
-  const nodes: any[] = [];
-  const artifactId = evidence.artifact!;
-  const output = outputs.get(artifactId);
-
-  if (!output) {
-    // Broken reference — the evidence points at an artifact id
-    // that's not declared in `analysis.outputs`. Surface it instead
-    // of silently dropping; downstream tooling can lint for these.
-    reportWarn(
-      opts?.vfile,
-      `Evidence references unknown output id "${artifactId}" — broken reference dropped from output.`,
-    );
-    return nodes;
-  }
-
-  const resultPath = results(artifactId);
-  if (!resultPath) {
-    // Output is declared but the artifact file hasn't been produced
-    // yet. Render a "Pending Output" admonition so the page makes
-    // the absence visible.
-    nodes.push(pendingOutput(artifactId));
-    return nodes;
-  }
-
-  // Output declared and produced — dispatch on Output.type. label /
-  // description on the Output carry the caption-equivalent metadata
-  // that previously lived on Evidence.figure / Evidence.table; the
-  // selector types are gone.
-  switch (output.type) {
-    case 'figure':
-      nodes.push(
-        ...figureBlock(output, artifactId, artifactUrl(artifactId, resultPath, opts?.resultUrl), prose),
-      );
-      break;
-    case 'table':
-      nodes.push(...renderTableArtifact(output, artifactId, resultPath, opts?.vfile));
-      break;
-    case 'metric':
-    case 'data':
-    case 'report':
-      nodes.push(...renderInlineArtifact(output, artifactId, resultPath, evidence, opts?.vfile));
-      break;
-  }
-
-  return nodes;
 }
 
 function renderTableArtifact(
@@ -341,30 +300,19 @@ function renderInlineArtifact(
   output: Output,
   artifactId: string,
   resultPath: string,
-  evidence?: Evidence,
   vfile?: any,
 ): any[] {
-  // Metric / data / report types use the file extension as a hint
-  // for tabular display; otherwise emit a labelled reference and
-  // (when present) the author's quote as a blockquote.
+  // Metric / report types use the file extension as a hint
+  // for tabular display; otherwise emit a labelled reference.
   const ext = fileExt(resultPath);
   if (ext === 'json' || ext === 'csv') {
     return renderTabularFile(resultPath, artifactId, output.label ?? artifactId, vfile);
   }
 
-  const nodes: any[] = [];
-  const refParts: any[] = [
+  return [paragraph([
     text('Output: '),
     inlineCode(output.label ?? artifactId),
-  ];
-  if (evidence?.quote) {
-    refParts.push(text(` — "${evidence.quote.exact}"`));
-  }
-  nodes.push(paragraph(refParts));
-  if (evidence?.quote) {
-    nodes.push(blockquote([paragraph([text(evidence.quote.exact)])]));
-  }
-  return nodes;
+  ])];
 }
 
 /**
@@ -403,6 +351,8 @@ function renderTabularFile(
  * the first column as bold. No wrapper — callers decide whether to place it
  * in a `details`, a `container[table]`, etc.
  */
+const MAX_RENDERED_TABLE_ROWS = 200;
+
 export function tableNodeFromData(data: TableData): any {
   const isNestedObject = data.headers[0] === '';
   const displayHeaders = isNestedObject ? ['', ...data.headers.slice(1)] : data.headers;
@@ -410,49 +360,21 @@ export function tableNodeFromData(data: TableData): any {
     displayHeaders.map((c) => tableCell([text(c)], true)),
     true,
   );
-  const rows = data.rows.map((row) =>
+  const rows = data.rows.slice(0, MAX_RENDERED_TABLE_ROWS).map((row) =>
     tableRow(
       row.map((cell, i) =>
         isNestedObject && i === 0 ? tableCell([strong([text(cell)])]) : tableCell([text(cell)]),
       ),
     ),
   );
-  return table([headerRow, ...rows]);
-}
-
-/**
- * Render the evidence body of an insight (caller has already
- * emitted the heading carrying the `<kind>-<id>` identifier). Each
- * piece of evidence is either an attributed quote-with-citation or
- * a bare citation / artifact reference, depending on populated fields.
- *
- *   > "quoted text from paper"
- *   — https://doi.org/…           ← plain DOI link (MyST resolves citations)
- *   > "another quote"
- *   — https://doi.org/…
- *
- * Used by render-findings.ts and the plugin's prior-insight directive;
- * each provides its own carrier heading. Cross-references from
- * option tabs / decisions / narrative point at those carrier ids,
- * not at the body returned here.
- */
-export function renderInsightEvidence(
-  insight: { evidence?: Evidence[] },
-): any[] {
-  const nodes: any[] = [];
-
-  for (const ev of insight.evidence ?? []) {
-    if (ev.doi) {
-      nodes.push(...renderDoiEvidence(ev.doi, ev.quote));
-    } else if (ev.artifact) {
-      if (ev.quote) {
-        nodes.push(blockquote([paragraph([text(ev.quote.exact)])]));
-        nodes.push(paragraph([text('— '), inlineCode(ev.artifact)]));
-      } else {
-        nodes.push(paragraph([text('From output: '), inlineCode(ev.artifact)]));
-      }
-    }
+  if (data.rows.length > MAX_RENDERED_TABLE_ROWS) {
+    rows.push(
+      tableRow(
+        displayHeaders.map((_, index) =>
+          tableCell([text(index === 0 ? `… ${data.rows.length - MAX_RENDERED_TABLE_ROWS} more rows` : '')]),
+        ),
+      ),
+    );
   }
-
-  return nodes;
+  return table([headerRow, ...rows]);
 }

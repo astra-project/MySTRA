@@ -3,15 +3,14 @@
  *
  * A *path* is a dot-separated route through the analysis tree — the same
  * structure as `astra.yaml`, and the same dotted spelling the spec itself uses
- * for element references (`when: decision.option`, `from: scope.id`, recipe
- * placeholders `{inputs.id}`, and RFC-0002's `<sub>.<id>` addressing). Dots
+ * for declaration routes and recipe placeholders such as `{inputs.id}`. Dots
  * address elements; slashes are reserved for files. Paths always resolve from
- * the root analysis (a leading `/` is tolerated):
+ * the root analysis:
  *
  *   outputs.hubble_diagram                    an output in the root analysis
  *   decisions.algorithm.gp                    a child (one Option of a Decision)
  *   decisions.algorithm.options.gp            … the explicit long form
- *   findings.sig.fig1                         a child (one Evidence of a Finding)
+ *   findings.sig.0                            a child (one Evidence of a Finding)
  *   reconstruction.outputs.xi                 a sub-analysis (the `analyses.` is implied)
  *   analyses.reconstruction.outputs.xi        … the explicit long form
  *   reconstruction                            the sub-analysis itself
@@ -29,8 +28,7 @@ export type Collection =
   | 'decisions'
   | 'findings'
   | 'prior_insights'
-  | 'analyses'
-  | 'universes';
+  | 'analyses';
 
 /** Child collections that live *inside* an element. */
 export type ChildCollection = 'options' | 'evidence';
@@ -42,7 +40,6 @@ const COLLECTIONS = new Set<string>([
   'findings',
   'prior_insights',
   'analyses',
-  'universes',
 ]);
 
 const CHILD_COLLECTIONS = new Set<string>(['options', 'evidence']);
@@ -67,13 +64,10 @@ export const KIND_BY_COLLECTION: Record<Collection, string> = {
   findings: 'finding',
   prior_insights: 'prior_insight',
   analyses: 'analysis',
-  universes: 'universe',
 };
 
-/** Accept the hyphenated alias `prior-insights` for the YAML key `prior_insights`. */
 function canonicalCollection(seg: string): Collection | null {
-  const s = seg === 'prior-insights' ? 'prior_insights' : seg;
-  return COLLECTIONS.has(s) ? (s as Collection) : null;
+  return COLLECTIONS.has(seg) ? (seg as Collection) : null;
 }
 
 export interface AstraPath {
@@ -94,7 +88,10 @@ export interface AstraPath {
  *   "our preferred method <decisions.algorithm>"  → { display: "our preferred method", path: "decisions.algorithm" }
  *   "outputs.hubble_diagram"                       → { display: null, path: "outputs.hubble_diagram" }
  */
-export function splitDisplay(body: string): { display: string | null; path: string } {
+export function splitDisplay(body: string): {
+  display: string | null;
+  path: string;
+} {
   const m = /^(.*?)<([^>]*)>\s*$/.exec(body ?? '');
   if (m) return { display: m[1].trim() || null, path: m[2].trim() };
   return { display: null, path: (body ?? '').trim() };
@@ -106,19 +103,25 @@ export function splitDisplay(body: string): { display: string | null; path: stri
  * The dotted body is read left-to-right: each segment is either a *collection
  * keyword* (which begins the target) or a *sub-analysis step* (the `analyses.`
  * shorthand). The first non-`analyses` collection keyword fixes the target;
- * everything before it is scope. A leading `/` is tolerated (paths always
- * resolve from the root analysis).
+ * everything before it is scope. Malformed paths are rejected rather than
+ * normalized into a different target.
  *
  * The parse is purely syntactic — it never checks the element exists. Callers
  * resolve {@link AstraPath} against a loaded analysis and report missing ids.
  */
 export function parseAstraPath(raw: string): AstraPath {
-  const segs = (raw ?? '')
-    .trim()
-    .replace(/^\//, '')
-    .split('.')
-    .map((s) => s.trim())
-    .filter(Boolean);
+  const value = (raw ?? '').trim();
+  if (!value) return { scope: [], collection: null, id: null, child: null };
+  if (value.startsWith('/')) {
+    throw new Error('ASTRA paths must not start with "/"');
+  }
+  const segs = value.split('.');
+  if (segs.some((segment) => !segment || segment !== segment.trim())) {
+    throw new Error(`invalid ASTRA path "${raw}"`);
+  }
+  if (segs.includes('prior-insights')) {
+    throw new Error('use the canonical collection name "prior_insights"');
+  }
 
   const scope: string[] = [];
   let collection: Collection | null = null;
@@ -128,13 +131,23 @@ export function parseAstraPath(raw: string): AstraPath {
   let i = 0;
   while (i < segs.length) {
     const seg = segs[i];
+    if (seg === 'universes') {
+      throw new Error('universes are selected with the universe option, not addressable as records');
+    }
     const col = canonicalCollection(seg);
 
     if (col === 'analyses') {
       // `analyses.<sub>` is a scope step (the sub becomes the target only when
       // it's the final segment); a trailing bare `analyses` is the registry.
       if (i + 1 < segs.length) {
-        scope.push(segs[i + 1]);
+        const analysisId = segs[i + 1];
+        if (i + 2 === segs.length) {
+          collection = 'analyses';
+          id = analysisId;
+          i = segs.length;
+          break;
+        }
+        scope.push(analysisId);
         i += 2;
         continue;
       }
@@ -150,15 +163,32 @@ export function parseAstraPath(raw: string): AstraPath {
         i++;
       }
       if (i < segs.length) {
+        const expectedChild = CHILD_BY_COLLECTION[collection];
+        if (!expectedChild) {
+          throw new Error(
+            `unexpected segment "${segs[i]}" after ${collection}.${id}`,
+          );
+        }
         if (CHILD_COLLECTIONS.has(segs[i])) {
           // Explicit long form: `…options.<id>` / `…evidence.<id>`.
           const cc = segs[i] as ChildCollection;
           const cid = segs[i + 1];
-          if (cid) child = { collection: cc, id: cid };
+          if (cc !== expectedChild) {
+            throw new Error(
+              `${collection}.${id} has "${expectedChild}", not "${cc}"`,
+            );
+          }
+          if (!cid) throw new Error(`missing ${cc} id in "${raw}"`);
+          if (i + 2 !== segs.length) {
+            throw new Error(`unexpected segment "${segs[i + 2]}" in "${raw}"`);
+          }
+          child = { collection: cc, id: cid };
         } else {
           // Short form: the child collection is implied by the parent kind.
-          const implied = CHILD_BY_COLLECTION[collection];
-          if (implied) child = { collection: implied, id: segs[i] };
+          if (i + 1 !== segs.length) {
+            throw new Error(`unexpected segment "${segs[i + 1]}" in "${raw}"`);
+          }
+          child = { collection: expectedChild, id: segs[i] };
         }
       }
       break;
@@ -177,6 +207,13 @@ export function parseAstraPath(raw: string): AstraPath {
     id = scope.pop()!;
   }
 
+  if (
+    child?.collection === 'evidence' &&
+    (!/^(0|[1-9]\d*)$/.test(child.id) ||
+      !Number.isSafeInteger(Number(child.id)))
+  ) {
+    throw new Error('evidence is addressed by its zero-based array index');
+  }
   return { scope, collection, id, child };
 }
 
@@ -192,11 +229,7 @@ export function pathIdentifier(p: AstraPath): string | null {
   return `${KIND_BY_COLLECTION[p.collection]}-${p.id}`;
 }
 
-/**
- * The dotted scope key (`reconstruction.xi`) used as the resolved-store join
- * key and the cross-scope merge prefix. Since authoring is dot-based too, this
- * is simply the collection-elided form of an element's path.
- */
-export function dottedKey(scope: string[], id: string): string {
-  return [...scope, id].join('.');
+/** Local authored ID used only for labels and in-page anchors, never identity. */
+export function localId(element: { ref: string }): string {
+  return element.ref.slice(element.ref.lastIndexOf('.') + 1);
 }
