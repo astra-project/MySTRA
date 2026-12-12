@@ -1,8 +1,8 @@
 # Theme integration
 
-MySTRA emits readable MyST fallback nodes and a versioned publication payload.
-A rich theme can replace a recognized carrier with shared ASTRA UI, retaining the
-fallback when it cannot decode the publication or resolve a record.
+MySTRA renders each reference as standard MyST nodes. It also embeds a versioned
+copy of the resolved analysis, status and resource links in each page.
+A theme can use this data to add interactions such as a universe selector.
 
 ## Record identity
 
@@ -113,16 +113,10 @@ URL is site-relative or HTTP(S); the result is `publication.artifactUrls`.
 The report's `Place.file_path` describes a repository or commit tree and is not
 a browser URL. Never construct an asset URL from it.
 
-The plugin reads actual content with the SDK's lazy `resultResources` handles,
-one per result with available bytes. It streams chunks into a temporary file
-while hashing, then atomically publishes content-hashed files
-under `_build/astra-resources/`. This handles historical commit trees and
-large-file stand-ins without reading the wrong worktree file.
-
-Results of `data` outputs never have a resource: no page displays a dataset, so
-its bytes are neither read nor published. The result remains in
-`analysis.results`, and its place's `file_path` names where the file lives.
-Show that path as text if useful, not as a link.
+The plugin streams the SDK's `resultResources` into content-hashed files under
+`_build/astra-resources/`. [Data outputs](configuration.md#result-content)
+remain in `analysis.results` without an entry in the resource map.
+Display their `file_path` as text.
 
 Resource availability and provenance are independent. A file without a record
 can be published even while its status is `missing` and its recorded-byte state
@@ -136,8 +130,8 @@ Evidence identity is an insight ref plus array index. Use
 SDK's effective bindings for the evaluation universe. Each binding retains its
 concrete `output`, optional planned `result`, evaluation `universe` and
 `target_universe` where applicable. Explicitly pinned evidence remains selected
-regardless of the page universe. Evidence cites an output, never a switch; an
-output that reads a switch has a result in each universe.
+regardless of the page universe. Evidence cites an output. A switch on the input side can affect which
+results exist in a given universe.
 
 Use `binding.output` for record lookup and `binding.result` for resource lookup.
 An unplanned output can remain addressable without a result. The aggregate

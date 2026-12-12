@@ -10,12 +10,12 @@ repo_url = "https://github.com/astra-project/MySTRA"
 repo_name = "astra-project/MySTRA"
 
 nav = [
-  { "Documentation" = [
-      { "Home" = "index.md" },
-      { "Getting started" = "getting-started.md" },
+  { "MySTRA" = [
+      { "Overview" = "index.md" },
+      { "Project setup" = "getting-started.md" },
   ] },
   { "Authoring" = [
-      { "Overview" = "authoring/index.md" },
+      { "Roles and directives" = "authoring/index.md" },
       { "Paths" = "authoring/paths.md" },
       { "Inline references" = "authoring/inline-references.md" },
       { "Block embeds" = "authoring/block-embeds.md" },
@@ -24,7 +24,7 @@ nav = [
   ] },
   { "Reference" = [
       { "Configuration" = "reference/configuration.md" },
-      { "Theming" = "reference/theming.md" },
+      { "Theme integration" = "reference/theming.md" },
   ] },
 ]
 

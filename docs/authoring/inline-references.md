@@ -1,66 +1,44 @@
-# Inline references — the `{astra}` role
+# Inline references
 
-The `{astra}` role mentions any addressable element inside a sentence:
+Use the `{astra}` role to name an element, option, evidence item or sub-analysis in a sentence. Put its [path](paths.md) between backticks.
 
 ```markdown
-We adopt the {astra}`decisions.algorithm` and report {astra}`outputs.hubble_diagram`,
-which confirms {astra}`findings.signal_detected`.
+We compared the options for {astra}`decisions.fit_method`.
 ```
 
-Each reference renders as a neutral text label — the element's `label:` (or its id, humanised) — so the sentence reads naturally on any theme. A [rich theme](../reference/theming.md) upgrades the same token with a kind glyph and a record dialog; the Markdown does not change.
+MySTRA uses the element's label when available. Otherwise it displays the ID with underscores replaced by spaces. For evidence, the default text is its index.
+Use [live values](live-values.md) for a selected option or a measured number.
 
 ## Custom display text
 
-Override the label with MyST's `text <target>` convention (as used by `{ref}`):
+Write the text before the path and enclose the path in angle brackets.
 
 ```markdown
-{astra}`our preferred method <decisions.algorithm>`
+We checked {astra}`the supporting fit <findings.cleaned_fit.0>`.
 ```
 
-## What you can reference
-
-Any [path](paths.md) works — elements, children, and sub-analyses:
-
-```markdown
-{astra}`decisions.algorithm`                    a decision (renders its label)
-{astra}`decisions.algorithm.gp`                 one option (renders the option label)
-{astra}`outputs.hubble_diagram`                 an output
-{astra}`findings.signal_detected`               a finding
-{astra}`prior_insights.recon_sharpens_bao`      a prior insight
-{astra}`inputs.raw_catalog`                     an input
-{astra}`reconstruction`                         a sub-analysis (renders its name)
-{astra}`reconstruction.outputs.xi`              an element inside a sub-analysis
-```
+If MySTRA cannot resolve the path, it issues a warning and renders the custom text or a label derived from the last path segment.
 
 ## Numbered references
 
-For a numbered reference to a placed figure or table, give the block an explicit
-`:label:` and use MyST's standard `{ref}` role. MyST then owns validation,
-numbering, and cross-page resolution:
+Give the [embedded figure or table](block-embeds.md#cross-referencing-an-embedded-block) a unique `:label:`.
+Use MyST's `{ref}` role with that label, even from another page. MyST supplies the number and link.
 
 ```markdown
-:::{astra} outputs.hubble_diagram
-:label: fig-hubble
-:::
-
-{ref}`fig-hubble`
+We retained all measured periods (see {ref}`fig-robust`).
 ```
 
 ## Citations — `{astra:cite}` and `{astra:cite:t}`
 
-Findings and prior insights can carry DOI-backed evidence. The cite roles turn that evidence into real bibliographic citations through MyST's citation pipeline:
+Use `{astra:cite}` for a parenthetical citation or `{astra:cite:t}` to name the authors in the sentence.
 
 ```markdown
-{astra:cite}`prior_insights.recon_sharpens_bao`     # "(Chen et al., 2024)" — parenthetical
-{astra:cite:t}`prior_insights.recon_sharpens_bao`   # "Chen et al. (2024)"  — textual
+The calibration can shift the fitted relation
+{astra:cite}`prior_insights.calibration_reference`.
+
+{astra:cite:t}`prior_insights.calibration_reference` describe the calibration.
 ```
 
-- The role accepts **findings and prior-insight paths only**.
-- Every distinct DOI on the element's evidence is cited; multiple DOIs render as a citation group.
-- An element with **no DOI evidence** falls back to a plain inline reference (same as `{astra}`), so the sentence still reads.
+Both roles accept findings and prior insights. MySTRA groups the distinct DOIs from the element's evidence into one citation. MyST formats the citation and manages the project bibliography.
 
-Because the citations go through MyST, they participate in the project bibliography: once your `myst.yml` wires a bibliography, the reference list includes these entries automatically.
-
-## Errors and fallbacks
-
-Inline surfaces degrade gracefully rather than breaking the page: a path that cannot be resolved (unknown id, missing scope) still renders a plain label from the path, and a `{astra:cite}` on a non-citable path renders a small inline error token — so a typo is visible in the preview without hiding the surrounding prose.
+If the element has no DOI evidence, MySTRA displays its label. An invalid citation target produces a diagnostic and an inline error message.
