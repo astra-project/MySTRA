@@ -13,7 +13,7 @@
  *   Inline reference (role):
  *     {astra}`outputs.hubble_diagram`              label + rich-theme dialog
  *     {astra}`our method <decisions.algorithm>`    custom display text
- *     {astra:value col=DV where="tracer=lrg3" pm=true}`outputs.bao_table`   live number
+ *     {astra:value col=DV where="tracer=lrg3" err=DV_std}`outputs.bao_table`   live number
  *     {astra:cite}`prior_insights.recon`           parenthetical citation
  *     {astra:cite:t}`prior_insights.recon`         textual citation
  *
@@ -1059,7 +1059,7 @@ function parseWhere(where: string | undefined): [string, string][] {
  * selection is expressed as role options (MyST inline attributes):
  *
  *   {astra:value}`outputs.chi2_reduced`                             a metric
- *   {astra:value col=DV where="tracer=lrg3" pm=true}`outputs.bao_table`
+ *   {astra:value col=DV where="tracer=lrg3" err=DV_std}`outputs.bao_table`
  *   {astra:value}`decisions.algorithm`                    the selected option
  *
  *   - body       a table/metric output (`outputs.bao_table`, scoped allowed)
@@ -1067,9 +1067,9 @@ function parseWhere(where: string | undefined): [string, string][] {
  *   - col=       the column to read (table outputs).
  *   - where=     row filters — space/comma-separated `key=value` pairs,
  *                matched case-insensitively (e.g. "tracer=lrg3 recon=Post").
- *   - pm=true    also render the uncertainty: `<col>_std` for tables, the
- *                metric's own uncertainty field for metrics.
- *   - err=       explicit uncertainty column (implies pm).
+ *   - err=       uncertainty column to append as `± <value>` (table outputs).
+ *                A metric's own uncertainty, when it has one, is appended
+ *                automatically — no option needed.
  *   - sig=       significant figures (default 4; uncertainties use 2).
  */
 const valueRole = {
@@ -1086,11 +1086,10 @@ const valueRole = {
       type: String,
       doc: 'Row filters: space/comma-separated key=value pairs (case-insensitive).',
     },
-    pm: {
-      type: Boolean,
-      doc: 'Append the ± uncertainty (<col>_std, or the metric’s own).',
+    err: {
+      type: String,
+      doc: 'Uncertainty column to append as ± (table outputs). Metric outputs append their own uncertainty automatically when present.',
     },
-    err: { type: String, doc: 'Explicit uncertainty column (implies pm).' },
     sig: { type: Number, doc: 'Significant figures (default 4).' },
     universe: {
       type: String,
@@ -1306,7 +1305,6 @@ function renderValue(
   const options = (request.options ?? {}) as {
     col?: string;
     where?: string;
-    pm?: boolean;
     err?: string;
     sig?: number;
     universe?: string;
@@ -1383,7 +1381,7 @@ function renderValue(
       if (metric?.value !== undefined) {
         let value = fmtNum(String(metric.value), sig);
         const uncertainty = metric.uncertainty;
-        if (options.pm && uncertainty !== undefined && uncertainty !== '') {
+        if (uncertainty !== undefined && uncertainty !== '') {
           value += ` ± ${fmtNum(String(uncertainty), 2)}`;
         }
         const node = refNode('value', id, value, 'metric', { ref: elementRef });
@@ -1421,13 +1419,13 @@ function renderValue(
       return fail(`no row [${description}] in "${id}"`);
     }
     let value = fmtNum(row[columnIndex], sig);
-    const errorColumn =
-      options.err ?? (options.pm ? `${column}_std` : undefined);
-    if (errorColumn) {
-      const errorIndex = data.headers.indexOf(errorColumn);
+    if (options.err) {
+      const errorIndex = data.headers.indexOf(options.err);
+      if (errorIndex < 0) {
+        return fail(`no uncertainty column "${options.err}" in "${id}"`);
+      }
       const uncertainty = row[errorIndex];
       if (
-        errorIndex >= 0 &&
         uncertainty != null &&
         uncertainty !== '' &&
         uncertainty !== '-'

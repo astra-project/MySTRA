@@ -395,7 +395,7 @@ describe('syntax boundary', () => {
 
   it('preserves MyST inline role options through async resolution', async () => {
     const tree = mystParse(
-      '{astra:value col=value where="tracer=lrg" pm=true}`outputs.measurements`',
+      '{astra:value col=value where="tracer=lrg" err=value_std}`outputs.measurements`',
       { roles: plugin.roles as any },
     ) as Node;
     const vfile = new VFile({ path: join(root, 'index.md') });
@@ -1035,9 +1035,8 @@ describe('inline roles', () => {
       selection: 'grid',
     });
 
-    const [metric] = await renderRole('astra:value', 'outputs.summary_metric', {
-      pm: true,
-    });
+    // A metric's own uncertainty is appended automatically, with no option.
+    const [metric] = await renderRole('astra:value', 'outputs.summary_metric');
     expect(textContent(metric)).toContain('1.5 ± 0.3');
     expect(metric.data.astra).toMatchObject({
       ref: 'outputs.summary_metric',
@@ -1051,7 +1050,7 @@ describe('inline roles', () => {
       {
         col: 'value',
         where: 'tracer=lrg',
-        pm: true,
+        err: 'value_std',
       },
     );
     expect(textContent(tableValue)).toContain('19.88 ± 0.17');
@@ -1061,6 +1060,22 @@ describe('inline roles', () => {
       col: 'value',
       filter: 'tracer=lrg',
     });
+  });
+
+  it('reports an error for an err= column that does not exist', async () => {
+    const { tree, vfile } = await transform(
+      role('astra:value', 'outputs.measurements', {
+        col: 'value',
+        where: 'tracer=lrg',
+        err: 'nope',
+      }),
+    );
+    expect(tree.children[0]).toMatchObject({ type: 'inlineCode' });
+    expect(
+      vfile.messages.some((message) =>
+        String(message.message).includes('no uncertainty column "nope"'),
+      ),
+    ).toBe(true);
   });
 
   it('degrades an unknown record to plain text without fabricated metadata', async () => {
