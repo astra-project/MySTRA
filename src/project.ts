@@ -84,8 +84,12 @@ async function resolveWithHistory(
 
 /** Whether a one-commit clone's history was fetched from its remote. */
 async function fetchHistory(root: string): Promise<boolean> {
+  // As the SDK's own git calls: never wait on a credentials prompt.
   const git = (...args: string[]) =>
-    promisify(execFile)('git', ['-C', root, ...args]);
+    promisify(execFile)('git', ['-C', root, ...args], {
+      env: { ...process.env, GIT_TERMINAL_PROMPT: '0' },
+      timeout: 300_000,
+    });
   try {
     const shallow = await git('rev-parse', '--is-shallow-repository');
     if (shallow.stdout.trim() !== 'true') return false;
