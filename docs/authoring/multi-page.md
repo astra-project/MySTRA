@@ -1,71 +1,52 @@
 # Multi-page reports
 
-A report can mirror the analysis tree: one page for the root analysis, and one page per sub-analysis. Pages are ordinary MyST pages — you list them in `myst.yml`'s `toc:` — and MySTRA maps each page to an active ASTRA **scope** for rich-theme context.
+List the pages under `project.toc` in [`myst.yml`](../reference/configuration.md#mystyml).
+This example gives each level of a nested analysis its own page.
 
-## The dotted-filename convention
-
-A page's scope is derived from its file name: each `.`-separated segment is one analysis level.
-
-| File | Scope |
-|---|---|
-| `index.md` | The root analysis |
-| `reconstruction.md` | The `reconstruction` sub-analysis |
-| `reconstruction.features.md` | `features` inside `reconstruction` |
-
-```yaml title="myst.yml"
-version: 1
+```yaml
 project:
-  plugins:
-    - https://github.com/astra-project/MySTRA/releases/download/v0.1.0rc2/mystra.mjs
   toc:
     - file: index.md
-    - file: reconstruction.md
-    - file: reconstruction.features.md
+    - file: preparation.md
+    - file: preparation.calibration.md
 ```
+
+## Page scope
+
+A page's **scope** tells a [theme](../reference/theming.md) which analysis to display as the active one.
+MySTRA reads the filename as a sequence of declaration IDs, with a dot between levels.
+
+| File | Active analysis |
+| --- | --- |
+| `index.md` | Root |
+| `preparation.md` | The root's `preparation` analysis |
+| `preparation.calibration.md` | The `calibration` analysis declared by `preparation` |
+
+Every page has access to the full analysis. [Paths](paths.md) always start at the root.
+For example, use `preparation.outputs.catalog` on both `index.md` and `preparation.md`.
+The [page universe](../reference/configuration.md#project-root-and-universe) independently determines which result to display.
 
 ## Overriding the scope
 
-A page whose name doesn't follow the convention can declare its scope explicitly with the `astra_scope` frontmatter key — either dotted or as a list:
+Set `astra_scope` in page frontmatter to use a different filename, such as `methods.md`.
 
 ```markdown
 ---
-astra_scope: reconstruction.features
+astra_scope: preparation.calibration
 ---
 
-# Feature extraction
+# Calibration methods
 ```
 
-```markdown
----
-astra_scope:
-  - reconstruction
-  - features
----
-```
+The list form `astra_scope: [preparation, calibration]` is equivalent.
+Use `astra_scope: ""` to select the root explicitly.
 
-Use `astra_scope: ""` to map a page onto the **root** analysis.
+An unmatched filename defaults to the root. An unknown explicit scope also falls back to the root and reports an error.
 
-A page whose filename does not name an analysis (for example, an appendix) uses the root as its active scope. An explicit `astra_scope` that names an unknown analysis is reported as an error and also falls back to the root. The complete [publication bundle](../reference/theming.md) is available on every page either way.
+## Links between pages
 
-## What the scope changes — and what it doesn't
+To link to a placed figure or table on another page, use a [numbered reference](inline-references.md#numbered-references).
 
-- **Roles and directives always resolve from the root analysis**, on every page. `` {astra}`reconstruction.outputs.xi` `` means the same thing everywhere.
-- **The scope selects `activeAnalysisKey` in the [publication bundle](../reference/theming.md)** — rich themes can use it as page context. The bundle itself always contains the complete resolved project.
-- **Analysis-reference links come only from this configured page map.** If exactly one concrete `file:` entry in `project.toc` maps to a sub-analysis, `` {astra}`reconstruction` `` exposes that page's MyST route to a rich theme. Unlisted, multiply mapped, or pattern-expanded pages remain unlinked; MySTRA never turns an analysis id into a guessed URL.
-- **Cross-page links remain ordinary MyST:** give a placed block an explicit `:label:` and reference that label with `{ref}`.
-
-## Sub-analysis summaries
-
-Embed a sub-analysis by its bare path to get a neutral summary card, or embed the whole `analyses` registry for one card per sub-analysis. Summary cards remain neutral content; page navigation itself stays in MyST's table of contents:
-
-```markdown
-:::{astra} reconstruction
-:::
-
-:::{astra} analyses
-:::
-```
-
-## Results for sub-analyses
-
-Result content comes through the SDK's repository-aware `resultResources` API. A sub-analysis is a folder below the root, declared in `analyses`, and its results live beside its own `astra.yaml`. An analysis declared at a commit, such as the root's earlier self (`previous: {path: ., commit: <id>}`), is read from that commit. MySTRA never reconstructs result paths; see [configuration](../reference/configuration.md#result-content).
+For an inline analysis reference such as `` {astra}`preparation` ``, MySTRA gives the theme a page link when exactly one listed page maps to that analysis.
+Unlisted analyses or those with several matching pages have no link.
+If the table of contents uses file patterns, MySTRA leaves these links unset for the whole project.

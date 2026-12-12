@@ -1,71 +1,41 @@
-# Paths — addressing any element
+# Paths
 
-A **path** is a dot-separated route through the analysis tree — the same structure as `astra.yaml`, and the same dotted spelling the spec uses for output dependencies, declaration routes, and recipe placeholders such as `{inputs.id}`. Dots address elements; slashes are reserved for files. A path is read left-to-right: leading segments step into sub-analyses, and the first collection keyword fixes the target. One grammar drives every surface: the `{astra}` role, the `{astra}` directive, and the `{astra:*}` variants.
-
-```
-outputs.hubble_diagram                  an output (figure / table / metric / …)
-decisions.algorithm                     a decision
-decisions.algorithm.gp                  a child — one option of a decision
-findings.sig.0                          a child — one evidence record of a finding
-prior_insights.recon_sharpens_bao       a prior insight
-inputs.raw_catalog                      an input
-reconstruction.outputs.xi               an output in the `reconstruction` sub-analysis
-reconstruction                          the sub-analysis itself
-outputs                                 a whole collection (a registry)
-```
+A MySTRA path names an element of `astra.yaml`. Start at the root analysis, even on a [sub-analysis page](multi-page.md). Separate the collection and element ID with a dot, as in `outputs.pl_plot`.
 
 ## Collections
 
-The recognised collections are exactly the `astra.yaml` keys:
+| Path | Target |
+| --- | --- |
+| `inputs.catalog_data` | Input file |
+| `decisions.fit_method` | Choice of fitting method |
+| `outputs.pl_plot` | Figure produced by the analysis |
+| `findings.cleaned_fit` | Claim supported by results |
+| `prior_insights.calibration_reference` | Claim from earlier work |
+| `analyses.preparation` | Declared analysis |
 
-| Collection | Contains | Singular kind |
-|---|---|---|
-| `inputs` | Declared input datasets | `input` |
-| `outputs` | Figures, tables, metrics, data, reports | `output` |
-| `decisions` | Methodological choices and their options | `decision` |
-| `findings` | Claims with descriptions, scope, and evidence | `finding` |
-| `prior_insights` | Cited claims from the literature | `prior_insight` |
-| `analyses` | Nested sub-analyses | `analysis` |
+Use the exact IDs from the analysis. Leading slashes, empty segments and extra text are invalid.
+To display a whole collection, omit the ID in a [block embed](block-embeds.md), as in `outputs` or `preparation.inputs`.
+
+Switches have no MySTRA collection. Reference the output that reads a switch.
+To choose a result, set the [universe](../reference/configuration.md#project-root-and-universe) separately from the path.
+
+## Options and evidence
+
+Append the option ID to a decision or the zero-based evidence index to a finding or prior insight.
+The short form omits the child collection.
+
+| Short form | Explicit form |
+| --- | --- |
+| `decisions.fit_method.robust_linear` | `decisions.fit_method.options.robust_linear` |
+| `findings.cleaned_fit.0` | `findings.cleaned_fit.evidence.0` |
+| `prior_insights.calibration_reference.0` | `prior_insights.calibration_reference.evidence.0` |
+
+An option ID always names that option. To show whichever option the universe selects, use a [live value](live-values.md#decisions).
 
 ## Sub-analyses
 
-A sub-analysis id may be written directly — the `analyses.` prefix is implied — and nests to any depth:
+Prefix the path with one or more declaration IDs. For example, `preparation.outputs.catalog` and `analyses.preparation.outputs.catalog` both address the output `catalog` in `preparation`.
+A second declaration can take you deeper, as in `preparation.calibration.outputs.catalog`.
 
-```
-reconstruction.outputs.xi               shorthand
-analyses.reconstruction.outputs.xi      the explicit long form
-clustering.correlation.outputs.xi       two levels deep
-reconstruction                          the sub-analysis itself (renders a summary card)
-```
-
-Each segment before the first collection keyword is a declaration step. For a declaration whose ID is also a collection word, use the explicit form, such as `analyses.outputs.outputs.fit`. Record IDs themselves can also be collection words, such as `outputs.universes`.
-
-## Children
-
-Two element kinds have addressable children — decisions have **options**, findings and prior insights have **evidence**. Since each kind has exactly one child collection, the collection keyword is implied (just like `analyses.`):
-
-```
-decisions.<id>.<option-id>              one option of a decision
-findings.<id>.<index>                   one evidence record of a finding
-prior_insights.<id>.<index>             one evidence record of a prior insight
-
-decisions.<id>.options.<option-id>      … the explicit long forms
-findings.<id>.evidence.<index>
-```
-
-## Registries
-
-A path that stops at a collection addresses the **whole collection** — in a [block embed](block-embeds.md) this renders a registry (a table of inputs or outputs, all findings, all decisions, …):
-
-```
-outputs                                 the outputs registry of the root analysis
-reconstruction.inputs                   the inputs registry of a sub-analysis
-```
-
-## Where paths resolve from
-
-A path always resolves from the **root analysis**, so it means the same thing on every page. To address something inside a sub-analysis, spell the scope out: `reconstruction.outputs.xi`. Paths must use canonical collection names and exact dot-separated segments; leading slashes, empty segments, and trailing content are errors.
-
-## IDs and labels
-
-Evidence uses a zero-based array index, such as `findings.signal.evidence.0`; authored evidence IDs are not part of ASTRA 0.1. Other final path segments are the IDs you declared in `astra.yaml` (`snake_case` by convention). When MySTRA needs a human-readable label — an inline reference with no display text, for instance — it prefers the element's `label:` for records and analyses and falls back to the id with underscores replaced by spaces.
+Use `preparation` alone to name the sub-analysis itself.
+If a declaration ID is also a collection name, include `analyses` explicitly. For example, `analyses.outputs.outputs.fit` reaches the output `fit` in a sub-analysis named `outputs`.

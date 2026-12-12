@@ -1,51 +1,30 @@
-# Authoring overview
+# Roles and directives
 
-You reference **any part** of an ASTRA analysis with one idea: a **[path](paths.md)** that mirrors `astra.yaml`. One name — `astra` — drives both surfaces, the MyST way (just as `{math}` is both a role and a directive): wrap a path in the `{astra}` *role* to mention it inline, or use the `{astra}` *directive* to embed it as a block.
+Use a **role** for text inside a sentence and a **directive** for a block.
+Both take a [path](paths.md) starting at the root of the analysis.
 
-Everything else — prose, math, figures you author yourself, the table of contents, multi-page structure — is ordinary MyST. If you have never written MyST Markdown before, skim the [MyST authoring guide](https://mystmd.org/guide/typography) first; MySTRA adds vocabulary, it doesn't change the language.
+## Which part of a decision do you mean?
 
-## Choosing a surface
+Suppose `fit_method` has the label “Line fitting method” and the current universe
+selects the option `robust_linear`, labelled “Robust linear fit”.
 
-| I want to… | Use | Example |
-|---|---|---|
-| Mention an element in a sentence | [`{astra}` role](inline-references.md) | `` {astra}`decisions.algorithm` `` |
-| Refer to a placed figure by number | Explicit `:label:` + MyST [`{ref}`](https://mystmd.org/guide/cross-references) | `` {ref}`fig-hubble` `` |
-| Cite the literature behind an insight | [`{astra:cite}` / `{astra:cite:t}`](inline-references.md#citations-astracite-and-astracitet) | `` {astra:cite}`prior_insights.recon` `` |
-| Put a measured number in prose | [`{astra:value}`](live-values.md) | `` {astra:value col=alpha err=alpha_std}`outputs.table` `` |
-| Embed a figure, decision, finding, … as a block | [`{astra}` directive](block-embeds.md) | `:::{astra} outputs.hubble_diagram` |
-| Link to a placed block | its explicit [`:label:`](block-embeds.md#cross-referencing-an-embedded-block) | `` {ref}`fig-hubble` `` |
-| Split the report along sub-analyses | [Multi-page reports](multi-page.md) | `reconstruction.md` |
+| Markdown | Displayed text |
+| --- | --- |
+| `` {astra}`decisions.fit_method` `` | Line fitting method |
+| `` {astra}`decisions.fit_method.robust_linear` `` | Robust linear fit |
+| `` {astra:value}`decisions.fit_method` `` | Robust linear fit |
 
-## The golden rule
+Only the last row follows the selected option when you change universes.
+Use the second form to discuss a specific alternative even when it was not chosen.
 
-**Never hard-type a measured number, restate a decision, or re-describe an output.** If it exists in `astra.yaml` or in a result product, reference it. The whole point of MySTRA is that the report cannot drift out of sync with the analysis — every restated fact is a place where it can.
+## Syntax by task
 
-## A complete miniature report
+| Task | Syntax |
+| --- | --- |
+| [Name an element](inline-references.md) | `` {astra}`outputs.pl_plot` `` |
+| [Place a figure](block-embeds.md) | Open with `:::{astra} outputs.pl_plot` and close with `:::` on its own line |
+| [Refer to a numbered figure](inline-references.md#numbered-references) | `` {ref}`fig-robust` `` |
+| [Read a table cell](live-values.md#table-outputs) | `` {astra:value col=slope}`outputs.fit_params` `` |
+| [Cite a paper](inline-references.md#citations-astracite-and-astracitet) | `` {astra:cite}`prior_insights.calibration_reference` `` |
 
-```markdown
-# BAO from the ELG sample
-
-## Method
-
-We adopt the {astra}`decisions.algorithm` for density-field reconstruction;
-the {astra}`decisions.algorithm.multigrid` option follows
-{astra:cite:t}`prior_insights.recon_sharpens_bao`.
-
-:::{astra} decisions.algorithm
-:::
-
-## Results
-
-The fit yields $\alpha =$ {astra:value col=alpha where="tracer=elg1" err=alpha_std}`outputs.alpha_table`
-({ref}`fig-bao`).
-
-:::{astra} outputs.bao_fit_plot
-:caption: Correlation function and best-fit model, post-reconstruction.
-:label: fig-bao
-:::
-
-## Findings
-
-:::{astra} findings
-:::
-```
+Use ordinary [MyST Markdown](https://mystmd.org/guide/typography) for the rest of the report.

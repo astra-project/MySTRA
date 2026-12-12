@@ -1,103 +1,73 @@
-# Block embeds — the `{astra}` directive
+# Block embeds
 
-The `{astra}` directive embeds any addressable element, child, or collection as a block. The [path](paths.md) decides what is rendered; the directive makes no styling decisions of its own, so the result is clean on the stock `book-theme` and richer under a dedicated theme.
+Use the `{astra}` directive with a [path](paths.md) to place an element or a whole collection on the page.
 
 ```markdown
-:::{astra} decisions.algorithm
+:::{astra} decisions.fit_method
 :::
 ```
 
 ## What each path renders
 
-| Path | Renders |
-|---|---|
-| `decisions.<id>` | The decision: label, rationale, and its options as tabs, with the universe's selection marked |
-| `decisions.<id>.<option>` | One option: label, description, supporting insights |
-| `outputs.<id>` | The active output — a real figure, table, metric, or report when materialized; a `data` output names its result's file instead |
-| `findings.<id>` | The finding: claim + description + scope + evidence |
-| `findings.<id>.<evidence>` | One evidence record |
-| `prior_insights.<id>` | The prior insight as a "see also" admonition with its evidence |
-| `inputs.<id>` | The input as a one-row registry table |
-| `<sub-analysis>` | A neutral summary card for the sub-analysis |
-| `inputs`, `outputs`, `decisions`, `findings`, `prior_insights`, `analyses` | The whole collection — a registry |
+| Path | Content |
+| --- | --- |
+| `decisions.<id>` | Rationale and options, with the selected option first |
+| `decisions.<id>.<option>` | One option with its description and supporting insights |
+| `outputs.<id>` | The result selected for the current universe |
+| `inputs.<id>` | A one-row input table |
+| `findings.<id>` | Claim, description, scope and evidence |
+| `prior_insights.<id>` | A “See also” box with the claim and evidence |
+| `findings.<id>.0` or `prior_insights.<id>.0` | The first item of evidence |
+| `analyses.<id>` | A sub-analysis summary card |
 
-Examples:
+A collection alone lists its members. For example, `outputs` lists the outputs with a planned result in the current universe, and `analyses` shows a card for each declared analysis.
 
-```markdown
-:::{astra} outputs.hubble_diagram
-:::                                   # the figure (or table / metric)
+## Output files
 
-:::{astra} findings.signal_detected
-:::                                   # claim + description + scope + evidence
+Figures and tables appear with captions. A metric displays its value, uncertainty and unit when available.
+For a report output, MySTRA can display tabular CSV or JSON and otherwise shows a reference to the output.
+A `data` output shows the label and file path. See [Result content](../reference/configuration.md#result-content) for how MySTRA obtains the files.
 
-:::{astra} reconstruction
-:::                                   # a sub-analysis summary card
-
-:::{astra} outputs
-:::                                   # a whole collection → the outputs registry
-
-:::{astra} reconstruction.inputs
-:::                                   # the inputs registry for a sub-analysis
-```
-
-A bare sub-analysis target still renders a summary card. It does not guess a
-page URL: site navigation belongs to MyST's table of contents. An inline
-sub-analysis reference can expose a link when exactly one concrete TOC page is
-mapped to that analysis; see [multi-page reports](multi-page.md).
-
-The report contains all authored universes. Choose a page default with
-`astra_universe: universes.baseline` in frontmatter, or pass
-`:universe: universes.alternate` on a block. Universe refs are presentation
-context rather than records rendered by the directive; see
-[project root and universe](../reference/configuration.md#project-root-and-universe).
+A planned result whose file is unavailable displays **Pending Output**. An unknown path or an output with no result in the selected universe produces an error on the page.
 
 ## Options
 
-Options follow MyST's `:key: value` form:
+Place each option on its own line between the opening and closing fences.
 
-| Option | Meaning |
-|---|---|
-| `:label:` | Cross-reference label for the rendered block. This **replaces** the default `<kind>-<id>` anchor — manage the anchor yourself if you set it. |
-| `:caption:` | Caption text (figure / table outputs). Markdown is allowed. |
-| `:compact:` | Findings: claim + description + scope only (no evidence). |
-| `:show:` | Findings: parts to include, from `claim, description, scope, evidence` (comma- or space-separated). The claim is always kept. |
-| `:hide:` | Findings: parts to exclude (same part names). |
-| `:universe:` | SDK universe ref for this placement, overriding page context. |
-| `:class:` | Extra CSS class(es) on the rendered block. |
+| Option | Effect |
+| --- | --- |
+| `:label:` | Set a MyST cross-reference label in place of the default identifier. |
+| `:caption:` | Replace a figure or table caption with inline Markdown. |
+| `:universe:` | Override the [page universe](../reference/configuration.md#project-root-and-universe) for this block. |
+| `:class:` | Add one or more space-separated CSS classes. |
+| `:show:` | Select parts of an individual finding. |
+| `:hide:` | Remove parts from that selection. |
+| `:compact:` | Omit the finding's evidence. |
+
+For a finding, separate `claim`, `description`, `scope` and `evidence` with spaces or commas. The claim always appears.
 
 ```markdown
-:::{astra} outputs.bao_fit_plot
-:caption: The post-reconstruction fit; see {astra}`decisions.algorithm`.
-:label: fig-bao
-:::
-
-:::{astra} findings.bao_detected
-:hide: evidence, scope
+:::{astra} findings.cleaned_fit
+:hide: scope, evidence
 :::
 ```
 
 ## Cross-referencing an embedded block
 
-Use the directive's `:label:` option and MyST's standard `{ref}` role for
-project-wide cross-references. Figures and tables are numbered by MyST as usual:
+Assign a unique label to each placement, especially when comparing two universes on the same page.
 
 ```markdown
-:::{astra} outputs.hubble_diagram
-:label: fig-hubble
+:::{astra} outputs.pl_plot
+:universe: universes.robust
+:caption: The fitted relation with all points retained.
+:label: fig-robust
 :::
-
-{ref}`fig-hubble`
 ```
+
+Use `fig-robust` for the [numbered reference](inline-references.md#numbered-references). The ASTRA path stays the same when you change the label.
 
 ## Markdown inside ASTRA fields
 
-Descriptions, rationales, finding descriptions, and other ASTRA prose fields support
-normal MyST structure, inline markup, math, directives such as admonitions, and
-HTML. Features that require MyST's earlier host session — `{mdast}`, `{include}`,
-`{raw}`, `{code-cell}`, and `{eval}` — must instead be authored on the report
-page. The plugin reports an error if one appears inside an ASTRA field, so
-strict builds cannot silently publish unresolved content.
-
-## Errors
-
-A directive whose path cannot be resolved (unknown id, wrong scope, or an inactive conditional record) renders an **error admonition** in place, naming the path and the reason — the rest of the page builds normally.
+Descriptions and rationales can contain MyST prose, math, admonitions and HTML.
+Put `{mdast}`, `{include}`, `{raw}`, `{code-cell}` and `{eval}` directly in the MyST page.
+These features require an earlier stage of the MyST build and cause an error inside ASTRA fields.
