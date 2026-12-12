@@ -1,5 +1,10 @@
 # <picture><source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/astra-project/astra-spec/main/docs/assets/brand/astra-compact-dark.svg"><img src="https://raw.githubusercontent.com/astra-project/astra-spec/main/docs/assets/brand/astra-compact.svg" width="28" height="28" alt=""></picture> MySTRA
 
+[![CI](https://github.com/astra-project/MySTRA/actions/workflows/ci.yml/badge.svg)](https://github.com/astra-project/MySTRA/actions/workflows/ci.yml)
+[![Docs](https://img.shields.io/badge/docs-online-3178C6.svg)](https://astra-project.github.io/MySTRA/)
+[![License](https://img.shields.io/badge/license-BSD--3--Clause-blue.svg)](https://github.com/astra-project/MySTRA/blob/main/LICENSE)
+[![MyST](https://img.shields.io/badge/MyST-plugin-DE5C42.svg)](https://mystmd.org/)
+
 **What if your paper could read the results directly from your analysis?** MySTRA brings [ASTRA](https://github.com/astra-project/astra-spec) decisions, numbers, tables and figures into [MyST Markdown](https://mystmd.org/). When you rebuild the report, MySTRA reads the current values.
 
 [ASTRA 0.1 guide](https://github.com/astra-project/astra-spec/blob/main/docs/getting-started.md) · [Authoring guide](https://github.com/astra-project/MySTRA/blob/main/docs/authoring/index.md) · [Configuration](https://github.com/astra-project/MySTRA/blob/main/docs/reference/configuration.md)
@@ -54,5 +59,3 @@ Change `model: svm` to `model: logistic` in `astra.yaml` and restart the preview
 - [Publish a multi-page report](https://github.com/astra-project/MySTRA/blob/main/docs/authoring/multi-page.md) or [connect a custom theme](https://github.com/astra-project/MySTRA/blob/main/docs/reference/theming.md).
 
 If you find MySTRA useful, [star astra-spec](https://github.com/astra-project/astra-spec) to help other researchers find ASTRA.
-
-[BSD 3-Clause](https://github.com/astra-project/MySTRA/blob/main/LICENSE)
