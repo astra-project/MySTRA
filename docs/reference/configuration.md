@@ -9,7 +9,7 @@ to make the build reproducible.
 ```yaml title="myst.yml"
 project:
   plugins:
-    - https://github.com/astra-project/MySTRA/releases/download/v0.1.0rc2/mystra.mjs
+    - https://github.com/astra-project/MySTRA/releases/download/v0.1.0/mystra.mjs
 ```
 
 Set `site.template` to a [book theme release](https://github.com/jupyter-book/myst-theme/releases).
