@@ -15,7 +15,7 @@ Use Node.js 22+, npm 10+, Git and curl. In a new, empty directory, download the 
 
 ```bash
 git init
-curl -fsSLo astra.yaml https://raw.githubusercontent.com/astra-project/astra-spec/v0.1.0rc3/examples/iris/astra.yaml
+curl -fsSLo astra.yaml https://raw.githubusercontent.com/astra-project/astra-spec/v0.1.0/examples/iris/astra.yaml
 ```
 
 Save this as `myst.yml` beside `astra.yaml`. MyST downloads the plugin and theme on the first build.
@@ -24,7 +24,7 @@ Save this as `myst.yml` beside `astra.yaml`. MyST downloads the plugin and theme
 version: 1
 project:
   plugins:
-    - https://github.com/astra-project/MySTRA/releases/download/v0.1.0rc2/mystra.mjs
+    - https://github.com/astra-project/MySTRA/releases/download/v0.1.0/mystra.mjs
   toc:
     - file: index.md
 site:
