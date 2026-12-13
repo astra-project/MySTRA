@@ -3,13 +3,15 @@
 ## `myst.yml`
 
 Add the plugin URL to `project.plugins` in the [project root](../getting-started.md).
-MyST fetches the bundled file on the first build. Pin the plugin and theme versions
-to make the build reproducible.
+MyST fetches the bundled file on the first build. The `latest` URL loads the newest
+release; to make a build reproducible, load a release's own file instead, replacing
+`latest/download` with `download/vX.Y.Z`, its tag. A theme URL works the same way,
+with the tag of a myst-theme release.
 
 ```yaml title="myst.yml"
 project:
   plugins:
-    - https://github.com/astra-project/MySTRA/releases/download/v0.1.0/mystra.mjs
+    - https://github.com/astra-project/MySTRA/releases/latest/download/mystra.mjs
 ```
 
 Set `site.template` to a [book theme release](https://github.com/jupyter-book/myst-theme/releases).

@@ -15,7 +15,7 @@ Use Node.js 22+, npm 10+, Git and curl. In a new, empty directory, download the 
 
 ```bash
 git init
-curl -fsSLo astra.yaml https://raw.githubusercontent.com/astra-project/astra-spec/v0.1.0/examples/iris/astra.yaml
+curl -fsSLo astra.yaml https://raw.githubusercontent.com/astra-project/astra-spec/main/examples/iris/astra.yaml
 ```
 
 Save this as `myst.yml` beside `astra.yaml`. MyST downloads the plugin and theme on the first build.
@@ -24,11 +24,11 @@ Save this as `myst.yml` beside `astra.yaml`. MyST downloads the plugin and theme
 version: 1
 project:
   plugins:
-    - https://github.com/astra-project/MySTRA/releases/download/v0.1.0/mystra.mjs
+    - https://github.com/astra-project/MySTRA/releases/latest/download/mystra.mjs
   toc:
     - file: index.md
 site:
-  template: https://github.com/jupyter-book/myst-theme/releases/download/myst-to-react%402.1.1/book-theme.zip
+  template: https://github.com/jupyter-book/myst-theme/releases/latest/download/book-theme.zip
 ```
 
 ## Compare two models in a sentence
@@ -45,7 +45,7 @@ We compared {astra:value}`decisions.model` with
 Start the preview and open the local address MyST prints.
 
 ```bash
-npx mystmd@1.15.0 start
+npx mystmd start
 ```
 
 > We compared Random Forest with Support Vector Machine.
