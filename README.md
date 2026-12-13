@@ -15,7 +15,7 @@ Use Node.js 22+, npm 10+, Git and curl. In a new, empty directory, download the 
 
 ```bash
 git init
-curl -fsSLo astra.yaml https://raw.githubusercontent.com/astra-project/astra-spec/v0.1.0/examples/iris/astra.yaml
+curl -fsSLo astra.yaml https://raw.githubusercontent.com/astra-project/astra-spec/main/examples/iris/astra.yaml
 ```
 
 Save this as `myst.yml` beside `astra.yaml`. MyST downloads the plugin and theme on the first build.
@@ -45,7 +45,7 @@ We compared {astra:value}`decisions.model` with
 Start the preview and open the local address MyST prints.
 
 ```bash
-npx mystmd@1.15.0 start
+npx mystmd start
 ```
 
 > We compared Random Forest with Support Vector Machine.
